@@ -1,0 +1,51 @@
+# Python bytecode and tooling caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Local secrets and environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs, temporary files, and generated outputs
+logs/
+*.log
+*.tmp
+*.part
+*.swp
+*.swo
+
+# Validation inputs and generated results (may contain personal photos)
+/validation/dataset/
+/validation/runs/
+/validation/sheets/
+/validation/metrics/
+/validation/state.json
+/validation/.run.lock
+
+# Downloaded model repositories, weights, and caches can be very large.
+# Keep the checked-in download scripts and provenance/weight lock manifests.
+/server/models/*
+!/server/models/*.py
+!/server/models/*lock*
+!/server/models/locks/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

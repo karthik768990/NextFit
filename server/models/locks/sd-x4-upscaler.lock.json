@@ -1,0 +1,22 @@
+{
+ "source": "stabilityai/stable-diffusion-x4-upscaler",
+ "revision": "572c99286543a273bfd17fac263db5a77be12c4c",
+ "licence": "OpenRAIL++-M",
+ "files": {
+  "README.md": "af9d3577f11b3d4c5bc0f6c91955a2708fc927d5bdcbd6ce03c90c54b1cae864",
+  "low_res_scheduler/scheduler_config.json": "bc1a4d5efd4918695624c244d31fd23baaed22b33167569afb6ee48d4de4d04b",
+  "model_index.json": "5d2fd5b153217e11aac41b8bd5fc7535704aa72df49a9ec8b7f7f4407af4eb7d",
+  "scheduler/scheduler_config.json": "b3e025542de9493f03ec678ba000b27452b004f8ffd03b4ee9b66701fbdcc6eb",
+  "text_encoder/config.json": "3b82ad96dceff725d7aa3aaefb4c8ad6224d5fa157b183d957e743a7cfafd827",
+  "text_encoder/model.fp16.safetensors": "681c555376658c81dc273f2d737a2aeb23ddb6d1d8e5b3a7064636d359a22668",
+  "tokenizer/merges.txt": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a",
+  "tokenizer/special_tokens_map.json": "f118ab3a983206e4f32583448de6bd6aae4ee21869135cef1f5848a753cdaab6",
+  "tokenizer/tokenizer_config.json": "dad85d01d223de23056e37c3408e688e5c90975824cf382aed3b3747a62ac5c1",
+  "tokenizer/vocab.json": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349",
+  "unet/.ipynb_checkpoints/config-checkpoint.json": "2f59554795e0bc06b1700eae4beb7c503e55aeecac5d9324b7431784d94bd0e5",
+  "unet/config.json": "6dbae66415e665c225149bad4c9ae82ea0341b5d6dd1c2400920966b4b440261",
+  "unet/diffusion_pytorch_model.fp16.safetensors": "473c61882010d657c0c3aa27f62ee85d4b8cd3b40a4877b19a05d05bb4df20bb",
+  "vae/config.json": "b6a3870680951fb7b04ba6e5ad7974d7f3e7d01fe5fa66a2f70444cd32277a55",
+  "vae/diffusion_pytorch_model.fp16.safetensors": "68e6ec66e1d85ad6f5d017b1489626b36677522cdb568191ef9d5a2ee1df308d"
+ }
+}

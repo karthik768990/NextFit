@@ -1,0 +1,671 @@
+{
+  "Kunbyte/OmniTry": {
+    "files": {
+      "README.md": {
+        "sha256": null,
+        "size": 31,
+        "verified_mtime_ns": 1797747283947369199
+      },
+      "omnitry_v1_unified.safetensors": {
+        "sha256": "2f2202fb8c97e7f7fd533b551adfea5de4c0cb266a31ea0a919aa803421c3a0e",
+        "size": 344364872,
+        "verified_mtime_ns": 1797747320354617167
+      }
+    },
+    "license": "apache-2.0",
+    "path": "models/omnitry/weights/OmniTry",
+    "revision": "eaa6d910e638937020da0abfcef5a87154b048df"
+  },
+  "black-forest-labs/FLUX.1-Fill-dev": {
+    "files": {
+      "LICENSE.md": {
+        "sha256": null,
+        "size": 18621,
+        "verified_mtime_ns": 1797743932869376841
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 4392,
+        "verified_mtime_ns": 1797743933164374668
+      },
+      "model_index.json": {
+        "sha256": null,
+        "size": 540,
+        "verified_mtime_ns": 1797743917885487176
+      },
+      "scheduler/scheduler_config.json": {
+        "sha256": null,
+        "size": 299,
+        "verified_mtime_ns": 1797743933626371266
+      },
+      "text_encoder/config.json": {
+        "sha256": null,
+        "size": 561,
+        "verified_mtime_ns": 1797743934195367076
+      },
+      "text_encoder/model.safetensors": {
+        "sha256": "893d67a23f4693ed42cdab4cbad7fe3e727cf59609c40da28a46b5470f9ed082",
+        "size": 246144352,
+        "verified_mtime_ns": 1797744095365180243
+      },
+      "text_encoder_2/config.json": {
+        "sha256": null,
+        "size": 741,
+        "verified_mtime_ns": 1797743934994361193
+      },
+      "text_encoder_2/model-00001-of-00002.safetensors": {
+        "sha256": "ec87bffd1923e8b2774a6d240c922a41f6143081d52cf83b8fe39e9d838c893e",
+        "size": 4994582224,
+        "verified_mtime_ns": 1797748036288303747
+      },
+      "text_encoder_2/model-00002-of-00002.safetensors": {
+        "sha256": "a5640855b301fcdbceddfa90ae8066cd9414aff020552a201a255ecf2059da00",
+        "size": 4530066360,
+        "verified_mtime_ns": 1797745052593934910
+      },
+      "text_encoder_2/model.safetensors.index.json": {
+        "sha256": null,
+        "size": 19885,
+        "verified_mtime_ns": 1797745053209912909
+      },
+      "tokenizer/merges.txt": {
+        "sha256": null,
+        "size": 524619,
+        "verified_mtime_ns": 1797745054012884249
+      },
+      "tokenizer/special_tokens_map.json": {
+        "sha256": null,
+        "size": 588,
+        "verified_mtime_ns": 1797745054557864816
+      },
+      "tokenizer/tokenizer_config.json": {
+        "sha256": null,
+        "size": 705,
+        "verified_mtime_ns": 1797745055116844888
+      },
+      "tokenizer/vocab.json": {
+        "sha256": null,
+        "size": 1059962,
+        "verified_mtime_ns": 1797745056576792901
+      },
+      "tokenizer_2/special_tokens_map.json": {
+        "sha256": null,
+        "size": 2543,
+        "verified_mtime_ns": 1797745057197770809
+      },
+      "tokenizer_2/spiece.model": {
+        "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86",
+        "size": 791656,
+        "verified_mtime_ns": 1797745059109702877
+      },
+      "tokenizer_2/tokenizer.json": {
+        "sha256": null,
+        "size": 2424235,
+        "verified_mtime_ns": 1797745060812642480
+      },
+      "tokenizer_2/tokenizer_config.json": {
+        "sha256": null,
+        "size": 20817,
+        "verified_mtime_ns": 1797745061414621156
+      },
+      "transformer/config.json": {
+        "sha256": null,
+        "size": 393,
+        "verified_mtime_ns": 1797745062064598140
+      },
+      "transformer/diffusion_pytorch_model-00001-of-00003.safetensors": {
+        "sha256": "4cef6b166b2163ba9a01ccb68bf53054556852b69b32c0565dfe0741d28982d7",
+        "size": 9985006384,
+        "verified_mtime_ns": 1797748514606687222
+      },
+      "transformer/diffusion_pytorch_model-00002-of-00003.safetensors": {
+        "sha256": "cd99fdd45ac404a9c98c939bdc986647cd5160ca48b8e679e81d3d59c2b9a1e0",
+        "size": 9949328904,
+        "verified_mtime_ns": 1797749572834824996
+      },
+      "transformer/diffusion_pytorch_model-00003-of-00003.safetensors": {
+        "sha256": "ed878852603579083b4a4ea80544504faca9f42ebd41aaa103c3023ee2ebfbd5",
+        "size": 3870584832,
+        "verified_mtime_ns": 1797749049657336001
+      },
+      "transformer/diffusion_pytorch_model.safetensors.index.json": {
+        "sha256": null,
+        "size": 121262,
+        "verified_mtime_ns": 1797749051349301608
+      },
+      "vae/config.json": {
+        "sha256": null,
+        "size": 774,
+        "verified_mtime_ns": 1797749051845291536
+      },
+      "vae/diffusion_pytorch_model.safetensors": {
+        "sha256": "8c717328c8ad41faab2ccfd52ae17332505c6833cf176aad56e7b58f2c4d4c94",
+        "size": 335306212,
+        "verified_mtime_ns": 1797749098677363469
+      }
+    },
+    "license": "flux-1-dev-non-commercial-license",
+    "path": "models/omnitry/weights/FLUX.1-Fill-dev",
+    "revision": "7326a96224b2513681b5d97281c83af967926bb6"
+  },
+  "booksforcharlie/stable-diffusion-inpainting": {
+    "files": {
+      ".gitattributes copy": {
+        "sha256": null,
+        "size": 1548,
+        "verified_mtime_ns": 1797742102869823333
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 15806,
+        "verified_mtime_ns": 1797742103851816164
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 748,
+        "verified_mtime_ns": 1797742101463833598
+      },
+      "feature_extractor/preprocessor_config.json": {
+        "sha256": null,
+        "size": 342,
+        "verified_mtime_ns": 1797742099124850673
+      },
+      "model_index.json": {
+        "sha256": null,
+        "size": 550,
+        "verified_mtime_ns": 1797742100053843891
+      },
+      "safety_checker/config.json": {
+        "sha256": null,
+        "size": 4777,
+        "verified_mtime_ns": 1797742103382819588
+      },
+      "safety_checker/pytorch_model.bin": {
+        "sha256": "193490b58ef62739077262e833bf091c66c29488058681ac25cf7df3d8190974",
+        "size": 1216061799,
+        "verified_mtime_ns": 1797742287583472885
+      },
+      "scheduler/scheduler_config.json": {
+        "sha256": null,
+        "size": 313,
+        "verified_mtime_ns": 1797742098652854119
+      },
+      "text_encoder/config.json": {
+        "sha256": null,
+        "size": 617,
+        "verified_mtime_ns": 1797742101000836978
+      },
+      "text_encoder/pytorch_model.bin": {
+        "sha256": "770a47a9ffdcfda0b05506a7888ed714d06131d60267e6cf52765d61cf59fd67",
+        "size": 492305335,
+        "verified_mtime_ns": 1797742179076266628
+      },
+      "tokenizer/merges.txt": {
+        "sha256": null,
+        "size": 524619,
+        "verified_mtime_ns": 1797742104374812346
+      },
+      "tokenizer/special_tokens_map.json": {
+        "sha256": null,
+        "size": 472,
+        "verified_mtime_ns": 1797742099592847256
+      },
+      "tokenizer/tokenizer_config.json": {
+        "sha256": null,
+        "size": 806,
+        "verified_mtime_ns": 1797742102400826757
+      },
+      "tokenizer/vocab.json": {
+        "sha256": null,
+        "size": 1059962,
+        "verified_mtime_ns": 1797742104877808673
+      },
+      "unet/config.json": {
+        "sha256": null,
+        "size": 748,
+        "verified_mtime_ns": 1797742101929830196
+      },
+      "unet/diffusion_pytorch_model.bin": {
+        "sha256": "af4e22eecaca7a1c5dd849f51924effdccc1f765141e898c323b775cc80a43b3",
+        "size": 3438412325,
+        "verified_mtime_ns": 1797742670006668340
+      },
+      "vae/config.json": {
+        "sha256": null,
+        "size": 552,
+        "verified_mtime_ns": 1797742100516840511
+      },
+      "vae/diffusion_pytorch_model.bin": {
+        "sha256": "1b134cded8eb78b184aefb8805b6b572f36fa77b255c483665dda931fa0130c5",
+        "size": 334707217,
+        "verified_mtime_ns": 1797742134929589213
+      }
+    },
+    "license": "creativeml-openrail-m",
+    "path": "models/catvton/weights/sd-inpainting",
+    "revision": "d260cf3646fe94c6d5d70820b77512f836d7cce2"
+  },
+  "fashn-ai/DWPose": {
+    "files": {
+      "dw-ll_ucoco_384.onnx": {
+        "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+        "size": 134399116,
+        "verified_mtime_ns": 1797746539706171889
+      },
+      "yolox_l.onnx": {
+        "sha256": "7860ae79de6c89a3c1eb72ae9a2756c0ccfbe04b7791bb5880afabd97855a411",
+        "size": 216746733,
+        "verified_mtime_ns": 1797746539287151485
+      }
+    },
+    "license": "apache-2.0",
+    "path": "models/fashn-vton/weights/fashn-vton-1.5/dwpose",
+    "revision": "548b5df25b84d9f4aac0611dfa1c2a7a12f15571"
+  },
+  "fashn-ai/fashn-human-parser": {
+    "files": {
+      "README.md": {
+        "sha256": null,
+        "size": 4929,
+        "verified_mtime_ns": 1797741981162710854
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 1654,
+        "verified_mtime_ns": 1797741980701714211
+      },
+      "model.safetensors": {
+        "sha256": "e43c8c8a9b04f28798f0a4630cf18caa2cdb27a0d454fae43a5716e6f7078244",
+        "size": 256146352,
+        "verified_mtime_ns": 1797742004003544458
+      },
+      "preprocessor_config.json": {
+        "sha256": null,
+        "size": 340,
+        "verified_mtime_ns": 1797741980184717977
+      }
+    },
+    "license": "nvidia-segformer",
+    "path": "models/fashn-vton/weights/fashn-human-parser",
+    "revision": "1f80c34dbab321c5730dda5c3fea279fd3e97498"
+  },
+  "fashn-ai/fashn-vton-1.5": {
+    "files": {
+      "README.md": {
+        "sha256": null,
+        "size": 6537,
+        "verified_mtime_ns": 1797741806310981575
+      },
+      "model.safetensors": {
+        "sha256": "d6cd38286885bc29fa487ea9383f80ffeb95862e7747c630d42c5d3c05bdd35a",
+        "size": 1943668048,
+        "verified_mtime_ns": 1797741977035740910
+      }
+    },
+    "license": "apache-2.0",
+    "path": "models/fashn-vton/weights/fashn-vton-1.5",
+    "revision": "b56146615d758bcdfa0af3083b567c459ac8cde5"
+  },
+  "stabilityai/sd-vae-ft-mse": {
+    "files": {
+      "README.md": {
+        "sha256": null,
+        "size": 6844,
+        "verified_mtime_ns": 1797742675274629651
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 547,
+        "verified_mtime_ns": 1797742674797633154
+      },
+      "diffusion_pytorch_model.safetensors": {
+        "sha256": "a1d993488569e928462932c8c38a0760b874d166399b14414135bd9c42df5815",
+        "size": 334643276,
+        "verified_mtime_ns": 1797742705245409520
+      }
+    },
+    "license": "mit",
+    "path": "models/catvton/weights/sd-vae-ft-mse",
+    "revision": "31f26fdeee1355a5c34592e401dd41e45d25a493"
+  },
+  "yisol/IDM-VTON": {
+    "files": {
+      "README.md": {
+        "sha256": null,
+        "size": 1558,
+        "verified_mtime_ns": 1797743206498723957
+      },
+      "densepose/model_final_162be9.pkl": {
+        "sha256": "b8a7382001b16e453bad95ca9dbc68ae8f2b839b304cf90eaf5c27fbdb4dae91",
+        "size": 255757821,
+        "verified_mtime_ns": 1797743251682391484
+      },
+      "humanparsing/parsing_atr.onnx": {
+        "sha256": "04c7d1d070d0e0ae943d86b18cb5aaaea9e278d97462e9cfb270cbbe4cd977f4",
+        "size": 266859305,
+        "verified_mtime_ns": 1797743275865213530
+      },
+      "humanparsing/parsing_lip.onnx": {
+        "sha256": "8436e1dae96e2601c373d1ace29c8f0978b16357d9038c17a8ba756cca376dbc",
+        "size": 266863411,
+        "verified_mtime_ns": 1797743300429032764
+      },
+      "image_encoder/config.json": {
+        "sha256": null,
+        "size": 560,
+        "verified_mtime_ns": 1797743203195748260
+      },
+      "image_encoder/model.safetensors": {
+        "sha256": "6ca9667da1ca9e0b0f75e46bb030f7e011f44f86cbfb8d5a36590fcd7507b030",
+        "size": 2528373448,
+        "verified_mtime_ns": 1797743858375925371
+      },
+      "model_index.json": {
+        "sha256": null,
+        "size": 750,
+        "verified_mtime_ns": 1797743205563730837
+      },
+      "openpose/ckpts/body_pose_model.pth": {
+        "sha256": "25a948c16078b0f08e236bda51a385d855ef4c153598947c28c0d47ed94bb746",
+        "size": 209267595,
+        "verified_mtime_ns": 1797743228483562191
+      },
+      "scheduler/scheduler_config.json": {
+        "sha256": null,
+        "size": 504,
+        "verified_mtime_ns": 1797743202708751843
+      },
+      "text_encoder/config.json": {
+        "sha256": null,
+        "size": 746,
+        "verified_mtime_ns": 1797743205102734229
+      },
+      "text_encoder/model.safetensors": {
+        "sha256": "79f531155c765c22c89e23328793a2e91a1178070af961c57e2eae5f0509b65b",
+        "size": 492265879,
+        "verified_mtime_ns": 1797743424670118364
+      },
+      "text_encoder_2/config.json": {
+        "sha256": null,
+        "size": 758,
+        "verified_mtime_ns": 1797743206032727386
+      },
+      "text_encoder_2/model.safetensors": {
+        "sha256": "283bb90f987a133dec11947571aca17692ed32f3fff708441ac8eedcfa4a040e",
+        "size": 2778702976,
+        "verified_mtime_ns": 1797744585115003808
+      },
+      "tokenizer/merges.txt": {
+        "sha256": null,
+        "size": 524619,
+        "verified_mtime_ns": 1797743207967713148
+      },
+      "tokenizer/special_tokens_map.json": {
+        "sha256": null,
+        "size": 472,
+        "verified_mtime_ns": 1797743202182755714
+      },
+      "tokenizer/tokenizer_config.json": {
+        "sha256": null,
+        "size": 737,
+        "verified_mtime_ns": 1797743204631737694
+      },
+      "tokenizer/vocab.json": {
+        "sha256": null,
+        "size": 1059962,
+        "verified_mtime_ns": 1797743208969705776
+      },
+      "tokenizer_2/merges.txt": {
+        "sha256": null,
+        "size": 524619,
+        "verified_mtime_ns": 1797743208456709550
+      },
+      "tokenizer_2/special_tokens_map.json": {
+        "sha256": null,
+        "size": 460,
+        "verified_mtime_ns": 1797743201715759150
+      },
+      "tokenizer_2/tokenizer_config.json": {
+        "sha256": null,
+        "size": 725,
+        "verified_mtime_ns": 1797743204164741130
+      },
+      "tokenizer_2/vocab.json": {
+        "sha256": null,
+        "size": 1059962,
+        "verified_mtime_ns": 1797743209471702082
+      },
+      "unet/config.json": {
+        "sha256": null,
+        "size": 1939,
+        "verified_mtime_ns": 1797743207456716908
+      },
+      "unet/diffusion_pytorch_model.bin": {
+        "sha256": "046b775cb9bbc67635fc3b148bb03bfe00496ce2f9ce8488a82fdb388669a521",
+        "size": 11965769774,
+        "verified_mtime_ns": 1797747268707255823
+      },
+      "unet_encoder/config.json": {
+        "sha256": null,
+        "size": 1642,
+        "verified_mtime_ns": 1797743206970720484
+      },
+      "unet_encoder/diffusion_pytorch_model.safetensors": {
+        "sha256": "357650fbfb3c7b4d94c1f5fd7664da819ad1ff5a839430484b4ec422d03f710a",
+        "size": 10270077736,
+        "verified_mtime_ns": 1797746120217000388
+      },
+      "vae/config.json": {
+        "sha256": null,
+        "size": 659,
+        "verified_mtime_ns": 1797743203677744714
+      },
+      "vae/diffusion_pytorch_model.safetensors": {
+        "sha256": "98a14dc6fe8d71c83576f135a87c61a16561c9c080abba418d2cc976ee034f88",
+        "size": 334643268,
+        "verified_mtime_ns": 1797743342477723310
+      }
+    },
+    "license": "cc-by-nc-sa-4.0",
+    "path": "models/idm-vton/weights/IDM-VTON",
+    "revision": "585a32e74aee241cbc0d0cc3ab21392ca58c916a"
+  },
+  "zhengchong/CatVTON": {
+    "files": {
+      "DensePose/Base-DensePose-RCNN-FPN.yaml": {
+        "sha256": null,
+        "size": 1518,
+        "verified_mtime_ns": 1797742005741531793
+      },
+      "DensePose/densepose_rcnn_R_50_FPN_s1x.yaml": {
+        "sha256": null,
+        "size": 182,
+        "verified_mtime_ns": 1797742005283535131
+      },
+      "DensePose/model_final_162be9.pkl": {
+        "sha256": "b8a7382001b16e453bad95ca9dbc68ae8f2b839b304cf90eaf5c27fbdb4dae91",
+        "size": 255757821,
+        "verified_mtime_ns": 1797742049042216118
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 9663,
+        "verified_mtime_ns": 1797742006240528157
+      },
+      "SCHP/exp-schp-201908261155-lip.pth": {
+        "sha256": "24fa3254ceeb74c8435458994a64b522fb439a3635b7b86ff470457e0413da00",
+        "size": 267449349,
+        "verified_mtime_ns": 1797742097557862112
+      },
+      "SCHP/exp-schp-201908301523-atr.pth": {
+        "sha256": "e9d7c91ce3b4e7133df56b599fc817b533e3439c5e8d282a59126d2fda339a2a",
+        "size": 267445237,
+        "verified_mtime_ns": 1797742073335038899
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 0,
+        "verified_mtime_ns": 1797742004827538453
+      },
+      "mix-48k-1024/attention/model.safetensors": {
+        "sha256": "a1fc093f1b6744623079e6f4e7313411f524e388c4b7467df1e0e7f577cba23a",
+        "size": 198303368,
+        "verified_mtime_ns": 1797742024706393568
+      }
+    },
+    "license": "cc-by-nc-sa-4.0",
+    "path": "models/catvton/weights/CatVTON",
+    "revision": "2969fcf85fe62f2036605716f0b56f0b81d01d79"
+  },
+  "zhengchong/FastFit-MR-1024": {
+    "files": {
+      "LICENSE.md": {
+        "sha256": null,
+        "size": 17975,
+        "verified_mtime_ns": 1797742708847383061
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 9033,
+        "verified_mtime_ns": 1797742708360386639
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 801,
+        "verified_mtime_ns": 1797742707435393433
+      },
+      "scheduler/scheduler_config.json": {
+        "sha256": null,
+        "size": 313,
+        "verified_mtime_ns": 1797742706498400316
+      },
+      "unet/config.json": {
+        "sha256": null,
+        "size": 802,
+        "verified_mtime_ns": 1797742707896390047
+      },
+      "unet/diffusion_pytorch_model.safetensors": {
+        "sha256": "606ad53063ca9244ff4c691ae6704634d76c8cae109343c7ecd6e2355e9f5bf2",
+        "size": 1631201128,
+        "verified_mtime_ns": 1797742883651098493
+      },
+      "vae/config.json": {
+        "sha256": null,
+        "size": 552,
+        "verified_mtime_ns": 1797742706970396849
+      },
+      "vae/diffusion_pytorch_model.bin": {
+        "sha256": "1b4889b6b1d4ce7ae320a02dedaeff1780ad77d415ea0d744b476155c6377ddc",
+        "size": 334707217,
+        "verified_mtime_ns": 1797742739136160555
+      }
+    },
+    "license": "other",
+    "path": "models/fastfit/weights/FastFit-MR-1024",
+    "revision": "13b831b6df282f616892136be791d65a8d310d07"
+  },
+  "zhengchong/FastFit-SR-1024": {
+    "files": {
+      "LICENSE.md": {
+        "sha256": null,
+        "size": 17975,
+        "verified_mtime_ns": 1797742888688061465
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 8803,
+        "verified_mtime_ns": 1797742888217064927
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 801,
+        "verified_mtime_ns": 1797742887273071867
+      },
+      "scheduler/scheduler_config.json": {
+        "sha256": null,
+        "size": 313,
+        "verified_mtime_ns": 1797742886339078733
+      },
+      "unet/config.json": {
+        "sha256": null,
+        "size": 802,
+        "verified_mtime_ns": 1797742887739068441
+      },
+      "unet/diffusion_pytorch_model.safetensors": {
+        "sha256": "257dc243c19a0b33b6a42f3f273471d9b01c4a39fa6b98b7679b3ff8e0963cbe",
+        "size": 1631201096,
+        "verified_mtime_ns": 1797743065807758992
+      },
+      "vae/config.json": {
+        "sha256": null,
+        "size": 552,
+        "verified_mtime_ns": 1797742886802075329
+      },
+      "vae/diffusion_pytorch_model.bin": {
+        "sha256": "1b4889b6b1d4ce7ae320a02dedaeff1780ad77d415ea0d744b476155c6377ddc",
+        "size": 334707217,
+        "verified_mtime_ns": 1797742919426835477
+      }
+    },
+    "license": "other",
+    "path": "models/fastfit/weights/FastFit-SR-1024",
+    "revision": "3e70d146f78be3ca634a79d1fed91fd7b9c1804e"
+  },
+  "zhengchong/Human-Toolkit": {
+    "files": {
+      "DWPose/dw-ll_ucoco_384.onnx": {
+        "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+        "size": 134399116,
+        "verified_mtime_ns": 1797743082423636770
+      },
+      "DWPose/yolox_l.onnx": {
+        "sha256": "7860ae79de6c89a3c1eb72ae9a2756c0ccfbe04b7791bb5880afabd97855a411",
+        "size": 216746733,
+        "verified_mtime_ns": 1797743101983492887
+      },
+      "DensePose/Base-DensePose-RCNN-FPN.yaml": {
+        "sha256": null,
+        "size": 1518,
+        "verified_mtime_ns": 1797743069818729489
+      },
+      "DensePose/densepose_rcnn_R_50_FPN_s1x.yaml": {
+        "sha256": null,
+        "size": 182,
+        "verified_mtime_ns": 1797743069348732946
+      },
+      "DensePose/model_final_162be9.pkl": {
+        "sha256": "b8a7382001b16e453bad95ca9dbc68ae8f2b839b304cf90eaf5c27fbdb4dae91",
+        "size": 255757821,
+        "verified_mtime_ns": 1797743125983316333
+      },
+      "README.md": {
+        "sha256": null,
+        "size": 100,
+        "verified_mtime_ns": 1797743068889736322
+      },
+      "SCHP/schp-atr.pth": {
+        "sha256": "e9d7c91ce3b4e7133df56b599fc817b533e3439c5e8d282a59126d2fda339a2a",
+        "size": 267445237,
+        "verified_mtime_ns": 1797743175781949962
+      },
+      "SCHP/schp-lip.pth": {
+        "sha256": "24fa3254ceeb74c8435458994a64b522fb439a3635b7b86ff470457e0413da00",
+        "size": 267449349,
+        "verified_mtime_ns": 1797743200563767626
+      },
+      "SCHP/schp-pascal.pth": {
+        "sha256": "3b03d343c39fb0696f75d45c44c67b2fc23f5d0bf0925a82c0465e415799fa85",
+        "size": 267422621,
+        "verified_mtime_ns": 1797743150842133451
+      },
+      "config.json": {
+        "sha256": null,
+        "size": 0,
+        "verified_mtime_ns": 1797743068408739860
+      }
+    },
+    "license": "mit",
+    "path": "models/fastfit/weights/Human-Toolkit",
+    "revision": "f5b632f25c3d46df864d732f5b4f51fb4a24c094"
+  }
+}

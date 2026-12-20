@@ -1,0 +1,9 @@
+# Additive ablation. Each variant is applied on top of server/config/pipeline.yaml.
+V0: {ingest: {fix_jpeg: false, upscale: false, matte_size: 1024}, render: {canvas_scale: 1, crops: false, paste_back: false, colour_correction: false, best_of: 1}, finish: {face_paste_back: false, upscale: "off"}}
+V1: {render: {canvas_scale: 1, crops: false, paste_back: false, colour_correction: false, best_of: 1}, finish: {face_paste_back: false, upscale: "off"}}
+V2: {render: {canvas_scale: 1, crops: false, paste_back: true, colour_correction: false, best_of: 1}, finish: {face_paste_back: false, upscale: "off"}}
+V3: {render: {crops: true, paste_back: true, colour_correction: false, best_of: 1}, finish: {face_paste_back: false, upscale: "off"}}
+V4: {render: {crops: true, paste_back: true, colour_correction: true, best_of: 1}, finish: {face_paste_back: false, upscale: "off"}}
+V5: {render: {crops: true, paste_back: true, colour_correction: true, best_of: 3, seeds: [123, 42, 2026]}, finish: {face_paste_back: false, upscale: "off"}}
+V6a: {render: {crops: true, paste_back: true, colour_correction: true, best_of: 3, seeds: [123, 42, 2026]}, finish: {face_paste_back: true, upscale: fast}}
+V6b: {render: {crops: true, paste_back: true, colour_correction: true, best_of: 3, seeds: [123, 42, 2026]}, finish: {face_paste_back: true, upscale: quality}}

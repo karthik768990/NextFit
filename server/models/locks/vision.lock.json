@@ -1,0 +1,47 @@
+{
+ "birefnet-hr": {
+  "source": "ZhengPeng7/BiRefNet_HR",
+  "revision": "076862d288157a5a3bd2b3febeb47d0c76a042e9",
+  "licence": "MIT",
+  "files": {
+   "BiRefNet_config.py": "e7b8c2a74f6cea6a59553d517f71d47f2c1d90e670a13416af17c25fe2f3dc52",
+   "README.md": "63502855ce590d269b9458a2b66151580de8216208d686effc735792a8d922f9",
+   "birefnet.py": "2a45b4e0ece72d7c4212bca1a988e7d7e52bfe9f98ec59c58b8809c8a8b7a831",
+   "config.json": "9afedeafb3250180fb7f74a7c7b179e192b20927feedcb10761f26568a86ce4a",
+   "handler.py": "6a7bb0645a305a07fb661dd5cbc84923380e05e6382c19c0757b0bb774ff2537",
+   "model.safetensors": "9d678bafec0b0019fbb073b7fd02f05ede25dc4b15254f23b2fb0be333200c0d"
+  }
+ },
+ "dinov2-base": {
+  "source": "facebook/dinov2-base",
+  "revision": "f9e44c814b77203eaa57a6bdbbd535f21ede1415",
+  "licence": "Apache-2.0",
+  "files": {
+   "README.md": "a25f88d48fa60f0c82a6573285ce4f01d60411c986b2de03feb68cf65480eb18",
+   "config.json": "f7ff4cfa73d2f70647dbf6950541ad25d73082d54c2e7e9bded160c7656b2a70",
+   "model.safetensors": "d73036b56966966d07975d696bde331762f37297e2f095de8cea0040c3aa0841",
+   "preprocessor_config.json": "14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828"
+  }
+ },
+ "fbcnn_color.pth": {
+  "source": "https://github.com/jiaxi-jiang/FBCNN/releases/download/v1.0/fbcnn_color.pth",
+  "licence": "Apache-2.0",
+  "files": {
+   "fbcnn_color.pth": "8b0e4ef23d59cf7ac934a342cb31a17619e4fa4a0b3374a9d78c5174312387e8"
+  }
+ },
+ "RealESRGAN_x2plus.pth": {
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth",
+  "licence": "BSD-3-Clause",
+  "files": {
+   "RealESRGAN_x2plus.pth": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb"
+  }
+ },
+ "RealESRGAN_x4plus.pth": {
+  "source": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth",
+  "licence": "BSD-3-Clause",
+  "files": {
+   "RealESRGAN_x4plus.pth": "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
+  }
+ }
+}

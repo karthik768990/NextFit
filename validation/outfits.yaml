@@ -1,0 +1,141 @@
+# Written by build_dataset.py. input: clean, small, jpeg or small_jpeg
+person: u_person
+outfits:
+- id: o01
+  note: light trousers + buttoned shirt + white sneakers, all clean
+  bottom:
+    id: b06
+    input: clean
+  top:
+    id: t02
+    input: clean
+  footwear:
+    id: s01
+    input: clean
+- id: o02
+  note: dark trousers + plain white shirt + brown loafers
+  bottom:
+    id: b07
+    input: jpeg
+  top:
+    id: t01
+    input: clean
+  footwear:
+    id: s08
+    input: clean
+- id: o03
+  note: printed tee + dark jeans + black sneakers
+  bottom:
+    id: b01
+    input: clean
+  top:
+    id: t07
+    input: small
+  footwear:
+    id: s03
+    input: clean
+- id: o04
+  note: the original test outfit, for comparison with the old result
+  bottom:
+    id: u_bottom
+    input: clean
+  top:
+    id: u_top
+    input: clean
+  footwear:
+    id: u_shoe
+    input: clean
+- id: o05
+  note: striped shirt + navy trousers + tan loafers, degraded inputs
+  bottom:
+    id: b08
+    input: small_jpeg
+  top:
+    id: t03
+    input: small_jpeg
+  footwear:
+    id: s07
+    input: small
+- id: o06
+  note: hoodie + light jeans + white sneakers
+  bottom:
+    id: b02
+    input: clean
+  top:
+    id: t08
+    input: clean
+  footwear:
+    id: s02
+    input: small_jpeg
+- id: o07
+  note: checked shirt + black jeans + black boots
+  bottom:
+    id: b03
+    input: clean
+  top:
+    id: t04
+    input: jpeg
+  footwear:
+    id: s05
+    input: clean
+- id: o08
+  note: sweatshirt + khaki cargo + canvas sneakers
+  bottom:
+    id: b05
+    input: small
+  top:
+    id: t09
+    input: clean
+  footwear:
+    id: s04
+    input: jpeg
+- id: o09
+  note: on-model shirt and on-model jeans + Chelsea boots
+  bottom:
+    id: b11
+    input: clean
+  top:
+    id: t10
+    input: clean
+  footwear:
+    id: s06
+    input: clean
+- id: o10
+  note: logo tee + green cargo + white sneakers
+  bottom:
+    id: b04
+    input: clean
+  top:
+    id: t06
+    input: small_jpeg
+  footwear:
+    id: s01
+    input: jpeg
+- id: o11
+  note: 'layer: grey overshirt over on-model white tee, tan trousers, brown boots'
+  bottom:
+    id: b10
+    input: clean
+  top:
+    id: t05
+    input: clean
+  layer:
+    id: l01
+    input: clean
+  footwear:
+    id: s06
+    input: small
+- id: o12
+  note: 'layer: open denim shirt over black logo tee, black trousers, white sneakers'
+  bottom:
+    id: b09
+    input: jpeg
+  top:
+    id: t11
+    input: clean
+  layer:
+    id: l02
+    input: small
+  footwear:
+    id: s02
+    input: clean

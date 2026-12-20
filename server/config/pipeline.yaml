@@ -1,0 +1,33 @@
+# NextFit quality pipeline. Every step can be switched on or off here.
+ingest:
+  extract_worn: true        # on-model photos: keep only the garment
+  fix_jpeg: true            # FBCNN, only when it estimates the quality below jpeg_below
+  jpeg_below: 70
+  upscale: true             # Real-ESRGAN, decided by the GARMENT's size, not the file's
+  min_garment_px: 1024
+  matte_size: 2048          # BiRefNet_HR input size
+render:
+  seeds: [123]              # tried in order
+  best_of: 1                # how many seeds to render and compare per step
+  extra_seeds: [7, 99]      # used only when every seed above fails its checks
+  canvas_scale: 2           # person photo is enlarged once at the start, so close-ups keep their detail
+  crops: true               # close-up crop per garment
+  paste_back: true          # change only the garment's region
+  colour_correction: true
+  colour_strength_l: 0.6    # lightness is corrected less, because shading belongs to the photo
+  colour_strength_ab: 0.9
+  footwear_models: [omnitry, fastfit]
+  layer_open_width: 0.30    # share of the torso left open so the inner top stays visible
+checks:
+  min_change: 4.0           # mean change (0-255) inside the garment, else "not applied"
+  min_area: 0.35            # new garment area relative to the old one
+  max_outside_change: 0.5   # only meaningful with paste_back
+finish:
+  face_paste_back: true
+  upscale: fast             # off | fast (Real-ESRGAN x2) | quality (Stable Diffusion x4 upscaler on the person)
+  webp_quality: 95
+  thumbnail_px: 256
+runtime:
+  job_timeout_s: 600        # per image; model loading is allowed extra time
+  load_timeout_s: 600
+  wait_for_vram_min: 15
