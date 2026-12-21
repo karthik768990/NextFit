@@ -1,0 +1,9 @@
+<!-- Made by branding/build_assets.py from branding/kit/svg. Do not edit. -->
+<resources>
+    <color name="brand_bg_classic">#123D2E</color>
+    <color name="brand_line_classic">#F1E7D3</color>
+    <color name="brand_bg_casual">#0E0E10</color>
+    <color name="brand_line_casual">#C9A227</color>
+    <color name="brand_bg_dayoff">#2F2F33</color>
+    <color name="brand_line_dayoff">#D8C3A5</color>
+</resources>

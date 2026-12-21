@@ -1,0 +1,14 @@
+Tools: resvg-py 0.5.0, pillow 12.3.0, numpy 2.4.0; Google sdk-common 32.3.1; openjdk version "21.0.13.1" 2026-11-17
+
+classic: kit placement, reaches 25.9 of 33 dp
+casual: kit placement, reaches 25.9 of 33 dp
+dayoff: kit placement reached 34.6 of 33 dp, so it was centred; reaches 26.3 dp now
+ic_launcher_fg_classic.xml       overlap  98.47%   pixels in the wrong place 0   colour off by 0
+ic_launcher_mono_classic.xml     overlap  98.47%   pixels in the wrong place 0   colour off by 0
+ic_stat_classic.xml              overlap  99.49%   pixels in the wrong place 0   colour off by 0
+ic_launcher_fg_casual.xml        overlap  98.19%   pixels in the wrong place 0   colour off by 0
+ic_launcher_mono_casual.xml      overlap  98.19%   pixels in the wrong place 0   colour off by 0
+ic_stat_casual.xml               overlap  99.50%   pixels in the wrong place 0   colour off by 0
+ic_launcher_fg_dayoff.xml        overlap  98.43%   pixels in the wrong place 0   colour off by 1
+ic_launcher_mono_dayoff.xml      overlap  98.43%   pixels in the wrong place 0   colour off by 0
+ic_stat_dayoff.xml               overlap  99.58%   pixels in the wrong place 0   colour off by 0

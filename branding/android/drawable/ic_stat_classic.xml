@@ -1,0 +1,7 @@
+<!-- Made by branding/build_assets.py from branding/kit/svg. Do not edit. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="120" android:viewportHeight="120">
+    <path android:pathData="M60 40 V34 C60 30 66 28 66 22 C66 17 62 13 57.5 13 C53 13 50 16.5 50 20.5" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M60 40 L24 63 Q20 66 25 67 L95 67 Q100 66 96 63 Z" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M42 67 L55 88 L60 75 L65 88 L78 67" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M60 80 V102" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

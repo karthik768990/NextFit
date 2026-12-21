@@ -1,0 +1,4 @@
+# resvg renders the kit's SVGs; the other two compare pictures and draw the contact sheet.
+resvg-py==0.5.0
+pillow==12.3.0
+numpy==2.4.0
