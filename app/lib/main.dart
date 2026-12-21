@@ -45,7 +45,7 @@ class NextFit extends ConsumerWidget {
     return MaterialApp(
         title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light, mood), darkTheme: theme(Brightness.dark, mood),
         themeMode: themeModeOf(kv == null ? firstTheme : kv['theme']),
-        themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // wine melts into denim and back
+        themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // camel melts into denim and back
         home: kv == null ? const Cloth(child: SizedBox()) : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
   }
 }

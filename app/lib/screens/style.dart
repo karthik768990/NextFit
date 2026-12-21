@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
 
-/// The look of the app. Its colour and cloth follow the outfit: wine and pinstripes on classic days, denim twill on casual ones,
+/// The look of the app. Its colour and cloth follow the outfit: camel and pinstripes on classic days, denim twill on casual ones,
 /// olive on the day off. People who switched animations off on their phone get everything without movement.
-const _seeds = {Genre.classic: Color(0xFF7A2E3E), Genre.casual: Color(0xFF2F5F8F)}, _rest = Color(0xFF5C6650);
+const _seeds = {Genre.classic: Color(0xFF80572B), Genre.casual: Color(0xFF2F5F8F)}, _rest = Color(0xFF5C6650);
 
 /// Undyed wool, by day and by night. Every surface is this with some of the day's dye in it.
 const _wool = {Brightness.light: Color(0xFFF6F2EC), Brightness.dark: Color(0xFF161416)};
