@@ -26,9 +26,14 @@ class SettingsScreen extends ConsumerWidget {
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 24),
           Text('Look', style: t.titleLarge), const SizedBox(height: 12),
-          SegmentedButton<ThemeMode>(
-              segments: const [ButtonSegment(value: ThemeMode.system, label: Text('Same as phone')), ButtonSegment(value: ThemeMode.light, label: Text('Light')), ButtonSegment(value: ThemeMode.dark, label: Text('Dark'))],
-              selected: {themeModeOf(kv['theme'])}, showSelectedIcon: false, onSelectionChanged: (s) => act(context, () => core.db.write('theme', s.first.name))),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final (key, name) in const [('weekly', 'Switch every week'), ('system', 'Same as phone'), ('light', 'Light'), ('dark', 'Dark')])
+              ChoiceChip(label: Text(name), showCheckmark: false, selected: (kv['look'] ?? 'weekly') == key, onSelected: (_) => act(context, () async {
+                    await core.db.write('lookOnce', null);
+                    await core.db.write('look', key);
+                  })),
+          ]),
+          if ((kv['look'] ?? 'weekly') == 'weekly') Padding(padding: const EdgeInsets.only(top: 8), child: Text('${weekLook(homeDate(core.now())) == ThemeMode.light ? 'Light this week, dark' : 'Dark this week, light'} next week. The sun and moon icon changes it for one week.')),
           const SizedBox(height: 24),
           Text('Planning', style: t.titleLarge),
           ListTile(

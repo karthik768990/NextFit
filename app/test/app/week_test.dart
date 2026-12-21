@@ -263,9 +263,9 @@ void main() {
     expect(await w.sync.backupDue(), false);
 
     w.server.saved = null;
-    await w.db.write('theme', 'dark');
+    await w.db.write('look', 'dark');
     await w.sync.run();
-    expect(w.server.saved!['settings']['theme'], 'dark');
+    expect(w.server.saved!['settings']['look'], 'dark');
   });
 
   test('a new phone does not put an empty backup over the old one', () async {

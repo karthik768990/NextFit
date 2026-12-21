@@ -120,7 +120,7 @@ class _FlatLay extends StatelessWidget {
         child: ColoredBox(
             color: Color.lerp(c.surfaceContainerLowest, c.primaryContainer, light ? 0.25 : 0.35)!,
             child: CustomPaint(
-                painter: Weave(byName(Genre.values, v.row.genre, Genre.casual), c.primary.withValues(alpha: 0.05)),
+                painter: Weave(byName(Genre.values, v.row.genre, Genre.casual), c.primary.withValues(alpha: 0.05), dark: !light),
                 child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Stack(children: [

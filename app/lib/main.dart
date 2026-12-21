@@ -27,25 +27,25 @@ Future<void> main() async {
   if (problem != null) debugPrint('notifications: $problem'); // the app itself still works
   final app = await App.open();
   await app.core.firstStart();
-  final look = await app.core.db.read('theme');
+  final db = app.core.db, look = lookOf({for (final r in await db.select(db.kv).get()) r.key: r.value}, app.core.now());
   runApp(ProviderScope(overrides: [
     coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync),
-  ], child: NextFit(firstTheme: look)));
+  ], child: NextFit(firstLook: look)));
   unawaited(attempt(AndroidPhone.startBackground));
 }
 
 class NextFit extends ConsumerWidget {
-  const NextFit({super.key, this.firstTheme});
+  const NextFit({super.key, this.firstLook = ThemeMode.system});
 
   /// Known before the first frame, so that the app does not flash in the wrong one.
-  final String? firstTheme;
+  final ThemeMode firstLook;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kv = ref.watch(settingsProvider).value, mood = ref.watch(moodProvider).value;
     return MaterialApp(
         title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light, mood), darkTheme: theme(Brightness.dark, mood),
-        themeMode: themeModeOf(kv == null ? firstTheme : kv['theme']),
-        themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // camel melts into denim and back
+        themeMode: ref.watch(lookProvider).value ?? firstLook,
+        themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // teal melts into denim and back
         home: kv == null ? const Cloth(child: SizedBox()) : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
   }
 }

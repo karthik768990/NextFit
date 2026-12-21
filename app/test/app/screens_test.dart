@@ -52,7 +52,7 @@ extension on WidgetTester {
     });
   }
 
-  Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1}) async {
+  Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1, String? look = 'light'}) async {
     view
       ..physicalSize = size * 3
       ..devicePixelRatio = 3;
@@ -62,6 +62,7 @@ extension on WidgetTester {
     final w = World(DateTime(2026, 12, 27, 1));
     await runAsync(() async {
       await w.wardrobe();
+      await w.db.write('look', look);
       if (seen) await w.db.write('setupSeen', 'yes');
       if (plan) {
         await w.db.write('setupDone', 'yes');
@@ -172,7 +173,7 @@ void main() {
   });
 
   testWidgets('settings on a narrow phone with large text', (t) async {
-    final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3);
+    final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3, look: 'system');
     t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
     await t.pump(const Duration(seconds: 2));
@@ -197,7 +198,7 @@ void main() {
     await t.settle();
     await t.pump(const Duration(seconds: 1));
     expect(now(), Brightness.dark);
-    expect(await t.runAsync(() => w.db.read('theme')), 'dark');
+    expect(await t.runAsync(() => w.db.read('look')), 'dark');
     await t.shot('13_dark_home');
     await t.tap(find.byTooltip('Switch to light'));
     await t.settle();
@@ -208,8 +209,49 @@ void main() {
     await t.scrollUntilVisible(find.text('Same as phone'), 200, scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('Same as phone'));
     await t.settle();
-    expect(await t.runAsync(() => w.db.read('theme')), 'system');
+    expect(await t.runAsync(() => w.db.read('look')), 'system');
     await t.end(w);
+  });
+
+  testWidgets('light and dark take turns every week, and the icon holds for one week', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8), look: null); // the week after a light one
+    Brightness now() => Theme.of(t.element(find.byType(NavigationBar))).brightness;
+    Future<void> at(DateTime time) async {
+      w.time = time;
+      ProviderScope.containerOf(t.element(find.byType(NavigationBar))).invalidate(homeProvider);
+      await t.settle();
+      await t.pump(const Duration(seconds: 1));
+    }
+
+    expect(now(), Brightness.dark);
+    await t.tap(find.byTooltip('Switch to light'));
+    await at(w.time);
+    expect(now(), Brightness.light);
+    await at(DateTime(2027, 1, 3, 20)); // Sunday evening belongs to the next week: light by itself
+    expect(now(), Brightness.light);
+    await at(DateTime(2027, 1, 11, 9));
+    expect(now(), Brightness.dark, reason: 'the press on the icon is over');
+    await t.end(w);
+  });
+
+  test('no two weeks in a row look the same, also over New Year', () {
+    expect(weekLook(DateTime.utc(2026, 12, 21)), ThemeMode.light);
+    for (var d = DateTime.utc(2025, 1, 6); d.year < 2032; d = d.add(const Duration(days: 7))) {
+      expect(weekLook(d.add(const Duration(days: 7))), isNot(weekLook(d)));
+      expect(weekLook(d.add(const Duration(days: 6))), weekLook(d));
+    }
+  });
+
+  testWidgets('every kind of day by light and by night', (t) async {
+    for (final (name, time) in [('classic', DateTime(2026, 12, 31, 8)), ('casual', DateTime(2026, 12, 30, 8)), ('rest', DateTime(2027, 1, 2, 20))]) {
+      for (final look in ['light', 'dark']) {
+        final w = await t.start(time, look: look);
+        await t.settle();
+        await t.pump(const Duration(seconds: 1));
+        await t.shot('look_${name}_$look');
+        await t.end(w);
+      }
+    }
   });
 
   testWidgets('clothes land one after the other, and nothing moves when animations are off', (t) async {

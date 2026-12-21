@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../data/db.dart';
 import '../engine/models.dart';
@@ -56,10 +57,13 @@ Future<DayView?> _view(Core core, DateTime date) async {
   return DayView(date, o, look, _photos(rows), iron);
 }
 
+/// The day Home shows: tomorrow from 7 PM on.
+DateTime homeDate(DateTime t) => day(t).add(Duration(days: t.hour >= Core.evening ? 1 : 0));
+
 final homeProvider = FutureProvider<HomeInfo>((ref) async {
   ref.watch(revision);
   final core = ref.watch(coreProvider), t = core.now();
-  final date = day(t).add(Duration(days: t.hour >= Core.evening ? 1 : 0)); // tomorrow from 7 PM on
+  final date = homeDate(t);
   final ask = (await core.taste()).suggestion(), items = await core.items();
   return HomeInfo(date, await _view(core, date), await core.db.read('alert'), items.where((i) => i.id == ask).firstOrNull,
       await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'));
@@ -70,6 +74,25 @@ final moodProvider = FutureProvider<Genre?>((ref) async {
   ref.watch(revision);
   final core = ref.watch(coreProvider), date = (await ref.watch(homeProvider.future)).date;
   return genreOf(date, await core.anchor());
+});
+
+/// Light one week, dark the next. Counted from a fixed Monday, because week numbers would give two odd weeks in a row at New Year.
+ThemeMode weekLook(DateTime date) => (mondayOf(date).difference(DateTime.utc(2026, 12, 21)).inDays ~/ 7).isEven ? ThemeMode.light : ThemeMode.dark;
+
+/// 'look' is weekly (also when it is not set), system, light or dark. 'lookOnce' is a press on the sun or moon: it holds for one week.
+ThemeMode lookOf(Map<String, String> kv, DateTime now) {
+  final date = homeDate(now);
+  return switch (kv['look']) {
+    'light' => ThemeMode.light, 'dark' => ThemeMode.dark, 'system' => ThemeMode.system,
+    _ => ThemeMode.values.where((m) => kv['lookOnce'] == onceKey(m, now)).firstOrNull ?? weekLook(date),
+  };
+}
+
+String onceKey(ThemeMode m, DateTime now) => '${m.name}|${dayKey(mondayOf(homeDate(now)))}';
+
+final lookProvider = FutureProvider<ThemeMode>((ref) async {
+  await ref.watch(homeProvider.future); // looked at again every minute, like Home itself
+  return lookOf(await ref.watch(settingsProvider.future), ref.read(coreProvider).now());
 });
 
 final dayProvider = FutureProvider.family<DayView?, String>((ref, date) {

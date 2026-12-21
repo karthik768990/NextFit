@@ -1,21 +1,25 @@
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
 
-/// The look of the app. Its colour and cloth follow the outfit: camel and pinstripes on classic days, denim twill on casual ones,
-/// olive on the day off. People who switched animations off on their phone get everything without movement.
-const _seeds = {Genre.classic: Color(0xFF80572B), Genre.casual: Color(0xFF2F5F8F)}, _rest = Color(0xFF5C6650);
+/// The look of the app. Its colour and cloth follow the kind of day, and light and dark are two different sets, all of them cool:
+/// light has teal pinstripes (classic), blue denim twill (casual) and grey-violet linen (day off) under slow folds;
+/// dark has indigo herringbone, deep-sea stitched waves and steel dots under drifting moonlight. People who switched animations off on their phone get everything without movement.
+Color _dye(Brightness b, Genre? mood) => Color(b == Brightness.light
+    ? switch (mood) { Genre.classic => 0xFF1F6B66, Genre.casual => 0xFF2F5F8F, null => 0xFF676489 }
+    : switch (mood) { Genre.classic => 0xFF5B5FC7, Genre.casual => 0xFF1F8AA8, null => 0xFF6B7A94 });
 
 /// Undyed wool, by day and by night. Every surface is this with some of the day's dye in it.
-const _wool = {Brightness.light: Color(0xFFF6F2EC), Brightness.dark: Color(0xFF161416)};
+const _wool = {Brightness.light: Color(0xFFF1F5F8), Brightness.dark: Color(0xFF11131A)};
 Color dyed(Brightness b, Color dye, double share) => Color.lerp(_wool[b], dye, share)!;
 
 ThemeData theme(Brightness b, [Genre? mood]) {
-  final dye = _seeds[mood] ?? _rest, light = b == Brightness.light, strong = light ? dye : Color.lerp(dye, Colors.white, 0.55)!;
+  final dye = _dye(b, mood), light = b == Brightness.light, strong = light ? dye : Color.lerp(dye, Colors.white, 0.55)!;
   final c = ColorScheme.fromSeed(seedColor: dye, brightness: b).copyWith(
-      primary: strong, onPrimary: light ? Colors.white : const Color(0xFF161416), surface: _wool[b], surfaceContainerLowest: light ? const Color(0xFFFFFDFA) : const Color(0xFF211E21),
+      primary: strong, onPrimary: light ? Colors.white : const Color(0xFF11131A), surface: _wool[b], surfaceContainerLowest: light ? const Color(0xFFFCFEFF) : const Color(0xFF1C1F29),
       surfaceContainerHigh: dyed(b, dye, light ? 0.12 : 0.22), primaryContainer: dyed(b, dye, light ? 0.24 : 0.5), onPrimaryContainer: light ? Color.lerp(dye, Colors.black, 0.45) : Colors.white,
       secondaryContainer: dyed(b, dye, light ? 0.18 : 0.42), onSecondaryContainer: light ? Color.lerp(dye, Colors.black, 0.45) : Colors.white);
   final base = ThemeData(colorScheme: c, fontFamily: 'Outfit');
@@ -27,7 +31,11 @@ ThemeData theme(Brightness b, [Genre? mood]) {
           titleLarge: t.titleLarge?.copyWith(fontWeight: FontWeight.w600),
           titleMedium: t.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: 0)),
       scaffoldBackgroundColor: Colors.transparent,
-      appBarTheme: AppBarTheme(backgroundColor: Colors.transparent, scrolledUnderElevation: 0, titleTextStyle: t.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: c.onSurface)),
+      appBarTheme: AppBarTheme(
+          // Said outright: from a see-through bar Flutter would guess white clock and battery icons, also on light cloth.
+          systemOverlayStyle: (light ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light).copyWith(
+              statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent, systemNavigationBarIconBrightness: light ? Brightness.dark : Brightness.light),
+          backgroundColor: Colors.transparent, scrolledUnderElevation: 0, titleTextStyle: t.titleLarge?.copyWith(fontWeight: FontWeight.w600, color: c.onSurface)),
       cardTheme: CardThemeData(elevation: 0, color: c.surfaceContainerLowest.withValues(alpha: b == Brightness.light ? 0.82 : 0.6), margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
       chipTheme: ChipThemeData(
           backgroundColor: c.surfaceContainerLowest, selectedColor: c.primary, checkmarkColor: c.onPrimary, side: BorderSide(color: c.outlineVariant), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -45,7 +53,7 @@ ThemeData theme(Brightness b, [Genre? mood]) {
 
 bool still(BuildContext c) => MediaQuery.disableAnimationsOf(c);
 
-/// Slow folds of cloth behind a screen. One round takes 40 seconds.
+/// Slow folds of cloth behind a screen, or moonlight on it when it is dark. One round takes 40 seconds.
 class Cloth extends StatefulWidget {
   const Cloth({super.key, required this.child, this.mood, this.moving = true});
   final Widget child;
@@ -76,8 +84,8 @@ class _ClothState extends State<Cloth> with SingleTickerProviderStateMixin {
     return ColoredBox(
         color: c.surface,
         child: Stack(fit: StackFit.expand, children: [
-          RepaintBoundary(child: CustomPaint(painter: _Folds(a, c))),
-          RepaintBoundary(child: CustomPaint(painter: Weave(widget.mood, c.primary.withValues(alpha: c.brightness == Brightness.light ? 0.055 : 0.07)))),
+          RepaintBoundary(child: CustomPaint(painter: c.brightness == Brightness.light ? _Folds(a, c) : _Moonlight(a, _dye(Brightness.dark, widget.mood)))),
+          RepaintBoundary(child: CustomPaint(painter: Weave(widget.mood, c.primary.withValues(alpha: c.brightness == Brightness.light ? 0.055 : 0.075), dark: c.brightness == Brightness.dark))),
           widget.child,
         ]));
   }
@@ -90,11 +98,11 @@ class _Folds extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final t = a.value * 2 * pi, light = c.brightness == Brightness.light;
+    final t = a.value * 2 * pi;
     canvas.drawRect(
         Offset.zero & s,
         Paint()
-          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [dyed(c.brightness, c.primary, light ? 0.30 : 0.20), dyed(c.brightness, c.primary, light ? 0.08 : 0.05), dyed(c.brightness, c.primary, light ? 0.22 : 0.14)])
+          ..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [dyed(c.brightness, c.primary, 0.30), dyed(c.brightness, c.primary, 0.08), dyed(c.brightness, c.primary, 0.22)])
               .createShader(Offset.zero & s));
     for (var i = 0; i < 5; i++) {
       // Whole numbers of rounds, so that the movement has no visible start or end.
@@ -112,7 +120,7 @@ class _Folds extends CustomPainter {
       canvas.drawPath(
           p,
           Paint()
-            ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.primary.withValues(alpha: light ? 0.13 : 0.10), c.primary.withValues(alpha: 0)])
+            ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [c.primary.withValues(alpha: 0.13), c.primary.withValues(alpha: 0)])
                 .createShader(Rect.fromLTWH(0, base - high, s.width, s.height * 0.3)));
     }
   }
@@ -121,9 +129,31 @@ class _Folds extends CustomPainter {
   bool shouldRepaint(_Folds o) => o.c != c;
 }
 
-/// Pinstripes, denim twill, or plain linen.
+/// Three soft lights that wander over dark cloth.
+class _Moonlight extends CustomPainter {
+  _Moonlight(this.a, this.dye) : super(repaint: a);
+  final Animation<double> a;
+  final Color dye;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final t = a.value * 2 * pi, hue = HSLColor.fromColor(dye);
+    // One light has the colour of the day; the others lean a little to either side of it.
+    for (final (i, (x, y, r, turn, share)) in const [(0.85, 0.10, 0.95, 0.0, 0.62), (0.10, 0.48, 0.80, 12.0, 0.34), (0.80, 0.92, 0.90, -26.0, 0.46)].indexed) {
+      final at = Offset(s.width * (x + 0.14 * sin(t + i * 2.1)), s.height * (y + 0.06 * cos(t * (i.isEven ? 1 : -1) + i))), radius = s.width * r;
+      final light = hue.withHue((hue.hue + turn) % 360).toColor();
+      canvas.drawRect(Offset.zero & s, Paint()..shader = RadialGradient(colors: [light.withValues(alpha: share), light.withValues(alpha: share * 0.35), light.withValues(alpha: 0)], stops: const [0, 0.5, 1]).createShader(Rect.fromCircle(center: at, radius: radius)));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Moonlight o) => o.dye != dye;
+}
+
+/// Light: pinstripes, denim twill, or plain linen. Dark: herringbone, stitched waves, or dots.
 class Weave extends CustomPainter {
-  const Weave(this.mood, this.colour, {this.scale = 1});
+  const Weave(this.mood, this.colour, {this.scale = 1, this.dark = false});
+  final bool dark;
   final Genre? mood;
   final Color colour;
   final double scale;
@@ -134,6 +164,7 @@ class Weave extends CustomPainter {
       ..color = colour
       ..strokeWidth = scale;
     canvas.clipRect(Offset.zero & s);
+    if (dark) return _night(canvas, s, p);
     switch (mood) {
       case Genre.classic:
         for (var x = 9.0 * scale; x < s.width; x += 18 * scale) {
@@ -153,8 +184,39 @@ class Weave extends CustomPainter {
     }
   }
 
+  void _night(Canvas canvas, Size s, Paint p) {
+    final path = Path();
+    switch (mood) {
+      case Genre.classic:
+        final w = 14 * scale, step = 7 * scale;
+        for (var i = 0; i * w < s.width; i++) {
+          for (var y = -w; y < s.height + w; y += step) {
+            path
+              ..moveTo(i * w, i.isEven ? y : y + w)
+              ..lineTo((i + 1) * w, i.isEven ? y + w : y);
+          }
+        }
+      case Genre.casual:
+        final r = 16 * scale;
+        for (var row = 0; row * r / 2 < s.height + r; row++) {
+          for (var x = row.isEven ? 0.0 : r; x < s.width + r; x += 2 * r) {
+            for (final k in const [1.0, 0.62, 0.26]) {
+              path.addArc(Rect.fromCircle(center: Offset(x, row * r / 2), radius: r * k), pi + (1 - k) * 0.2, pi - (1 - k) * 0.4);
+            }
+          }
+        }
+      case null:
+        for (var row = 0; row * 9 * scale < s.height; row++) {
+          for (var x = row.isEven ? 4 * scale : 13 * scale; x < s.width; x += 18 * scale) {
+            path.addOval(Rect.fromCircle(center: Offset(x, (row + 0.5) * 9 * scale), radius: 1.1 * scale));
+          }
+        }
+    }
+    canvas.drawPath(path, p..style = mood == null ? PaintingStyle.fill : PaintingStyle.stroke);
+  }
+
   @override
-  bool shouldRepaint(Weave o) => o.mood != mood || o.colour != colour;
+  bool shouldRepaint(Weave o) => o.mood != mood || o.colour != colour || o.dark != dark;
 }
 
 /// A small cloth sample with the kind of day next to it.
@@ -164,9 +226,9 @@ class Swatch extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) {
-    final seed = _seeds[mood] ?? _rest;
+    final b = Theme.of(context).brightness, seed = _dye(b, mood);
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      ClipRRect(borderRadius: BorderRadius.circular(6), child: Container(width: 20, height: 20, color: seed, child: CustomPaint(painter: Weave(mood, Colors.white.withValues(alpha: 0.4), scale: 0.6)))),
+      ClipRRect(borderRadius: BorderRadius.circular(6), child: Container(width: 20, height: 20, color: seed, child: CustomPaint(painter: Weave(mood, Colors.white.withValues(alpha: 0.4), scale: 0.6, dark: b == Brightness.dark)))),
       const SizedBox(width: 8), Flexible(child: Text(label, style: Theme.of(context).textTheme.titleMedium)),
     ]);
   }
