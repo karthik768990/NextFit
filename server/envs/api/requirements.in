@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+python-multipart
+cryptography
+pillow
+pillow-heif
+pyyaml
+pytest
+httpx

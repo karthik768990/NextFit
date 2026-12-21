@@ -1,0 +1,11 @@
+[Unit]
+Description=NextFit API
+[Service]
+WorkingDirectory=@SERVER@
+ExecStart=@SERVER@/envs/api/.venv/bin/python -m uvicorn api.main:app --host 127.0.0.1 --port 8765 --no-access-log
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

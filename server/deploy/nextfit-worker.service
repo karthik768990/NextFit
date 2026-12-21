@@ -1,0 +1,14 @@
+[Unit]
+Description=NextFit render worker
+[Service]
+WorkingDirectory=@SERVER@
+ExecStart=@SERVER@/envs/api/.venv/bin/python -m worker.main
+Environment=PYTHONUNBUFFERED=1
+UMask=0077
+Restart=always
+RestartSec=10
+# Stopping: only the worker is told; it ends the batch and lets paused jobs come back first.
+KillMode=mixed
+TimeoutStopSec=600
+[Install]
+WantedBy=default.target
