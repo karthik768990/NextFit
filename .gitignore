@@ -63,3 +63,11 @@ key.properties
 /app/android/local.properties
 /app/android/.kotlin/
 .flutter-plugins*
+
+# Browser preview: sample pictures stay private, the database engine is downloaded
+/app/web/sample/
+/app/web/sqlite3.wasm
+
+# Tokens saved by hand
+*token*.md
+*token*.txt

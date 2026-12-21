@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
@@ -27,6 +28,7 @@ class Photo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final none = Center(child: Icon(Icons.checkroom, size: 32, color: Theme.of(context).colorScheme.outline));
+    if (kIsWeb && path != null) return Image.network(path!, fit: fit, semanticLabel: label, errorBuilder: (_, _, _) => none); // only the browser preview
     return path == null ? none : Image.file(File(path!), fit: fit, semanticLabel: label, gaplessPlayback: true, errorBuilder: (_, _, _) => none);
   }
 }
