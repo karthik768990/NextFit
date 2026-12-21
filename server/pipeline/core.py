@@ -103,14 +103,15 @@ def wait_for_vram(need, minutes):
 class Vision:
     """Client for vision_worker.py. A hung or crashed helper is stopped and restarted once per request."""
 
-    def __init__(self):
-        self.p, self.seconds, self.peak = None, 0.0, 0.0
+    def __init__(self, device="cuda"):
+        self.p, self.seconds, self.peak, self.device = None, 0.0, 0.0, device
 
     def start(self):
         LOGS.mkdir(exist_ok=True)
         self.p = subprocess.Popen([SERVER / "envs/vision/.venv/bin/python", SERVER / "pipeline/vision_worker.py"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(LOGS / "vision_worker.log", "a"),
-                                  text=True, bufsize=1, start_new_session=True, preexec_fn=die_with_parent)
+                                  text=True, bufsize=1, start_new_session=True, preexec_fn=die_with_parent,
+                                  env={**os.environ, "NEXTFIT_DEVICE": self.device, "OMP_NUM_THREADS": "8"})
 
     def close(self):
         if self.p:

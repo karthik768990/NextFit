@@ -1,7 +1,29 @@
 """Automatic checks after each rendered step."""
+import cv2
 import numpy as np
 
 from ..render.regions import GARMENT, has
+
+
+def dark_share(rgb, mask=None, median=None):
+    """Returns (median lightness, share of the garment clearly darker than median). Without a median the garment's own is used.
+    Finds black patches, and light shoes that were drawn black: the similarity score alone hardly notices those."""
+    s = min(1.0, 400 / max(rgb.shape[:2]))
+    small = cv2.resize(rgb, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    m = (small < 250).any(2) if mask is None else cv2.resize(mask.astype(np.uint8), small.shape[1::-1], interpolation=cv2.INTER_NEAREST) > 0
+    light = cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32) * 100 / 255, (0, 0), 3)
+    inner = cv2.erode(m.astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    light = light[inner if inner.any() else m]
+    if not light.size:
+        return median or 0.0, 0.0
+    median = float(np.median(light)) if median is None else median
+    return median, float((light < 0.6 * median).mean())
+
+
+def best_try(good, weight):
+    """good: [(similarity, dark share, ...)]. The most similar one wins, unless it is clearly darker than another try."""
+    least = min(g[1] for g in good)
+    return max(good, key=lambda g: g[0] - weight * max(0.0, g[1] - least - 0.03))
 
 
 def check_step(slot, before, after, alpha, old, new, cfg, paste_back, opening=None):

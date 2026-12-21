@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image
 
 from .. import colour
-from ..checks.checks import check_step
+from ..checks.checks import best_try, check_step, dark_share
 from ..core import digest, log, read_rgb, run_model, save_png, write_json
 from . import regions as R
 
@@ -55,6 +55,7 @@ def render_step(slot, key, models, items, cfg, vision, work):
                 vision("parse", image=save_png(before, it["dir"] / f"{key}_before.png"), out=it["dir"] / f"{key}_before_labels.png")
                 old = np.asarray(Image.open(it["dir"] / f"{key}_before_labels.png"))
             ref = it["info"]["colour"]
+            median, own_dark = dark_share(read_rgb(it["garment"] / "reference.png"))
             for job, result in zip(jobs, outputs):
                 if job["item"] != i:
                     continue
@@ -99,18 +100,21 @@ def render_step(slot, key, models, items, cfg, vision, work):
                     ys, xs = np.where(garment)
                     white = np.where(garment[..., None], now, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
                     crop = save_png(white.astype(np.uint8), it["dir"] / f"{key}_{model}_{job['seed']}_garment.png")
+                    t["dark"] = round(dark_share(now, garment, median)[1], 3)
+                    if t["dark"] > own_dark + cfg["checks"]["max_extra_dark"]:
+                        t["problems"].append("much darker than the garment")
                     t["similarity"] = vision("similarity", reference=it["garment"] / "reference.png", images=[crop])["scores"][0]
                 if not t["problems"]:
-                    good.append((t["similarity"], job["seed"], result_canvas, t))
+                    good.append((t["similarity"], t["dark"], job["seed"], result_canvas, t))
             if not good:
                 still_open.append(i)
                 continue
-            best = max(good, key=lambda g: g[0])
-            out = save_png(best[2], it["dir"] / f"{key}.png")
+            best = best_try(good, cfg["checks"]["dark_weight"])
+            out = save_png(best[3], it["dir"] / f"{key}.png")
             vision("parse", image=out, out=it["dir"] / f"{key}_labels.png")
             it["canvas"], it["labels"] = out, it["dir"] / f"{key}_labels.png"
-            rec.update(status="ok", model=model, seed=best[1], fallback=model != models[0], retries=number, box=box,
-                       **{k: best[3].get(k) for k in ("similarity", "delta_e_raw", "colour", "change_inside", "change_outside", "drift_outside")})
+            rec.update(status="ok", model=model, seed=best[2], fallback=model != models[0], retries=number, box=box,
+                       **{k: best[4].get(k) for k in ("similarity", "dark", "delta_e_raw", "colour", "change_inside", "change_outside", "drift_outside")})
         open_items = still_open
     for i in open_items:
         log(f"FAIL {items[i]['name']} {key}: {records[i]['tries'][-1]['problems']}; the garment before it is kept")

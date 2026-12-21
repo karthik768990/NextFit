@@ -22,7 +22,8 @@ from PIL import Image  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 M = ROOT / "models"
 cache = {}
-DEV = "cuda"
+DEV = os.environ.get("NEXTFIT_DEVICE", "cuda")  # "cpu" lets the app add clothes while the GPU is busy
+GPU = DEV == "cuda"
 
 
 def model(name, make):
@@ -58,13 +59,16 @@ def parse(image, out, **_):
     save(p.predict(rgb(image)).astype(np.uint8), out)
 
 
-def alpha(image, out, size=2048, **_):
+def alpha(image, out, size=2048, net="birefnet-hr", **_):
     from transformers import AutoModelForImageSegmentation
-    net = model("birefnet", lambda: AutoModelForImageSegmentation.from_pretrained(str(M / "vision/birefnet-hr"), trust_remote_code=True).to(DEV).eval().half())
+    name = net
+    net = model(name, lambda: AutoModelForImageSegmentation.from_pretrained(str(M / "vision" / name), trust_remote_code=True).to(DEV).eval())
+    net = net.half() if GPU else net.float()
     a = rgb(image)
     x = torch.nn.functional.interpolate(to_t(a), (size, size), mode="bilinear", antialias=True, align_corners=False)
     mean, std = (torch.tensor(v, device=DEV).view(1, 3, 1, 1) for v in ([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]))
-    y = net(((x - mean) / std).half())[-1].sigmoid().float()
+    x = (x - mean) / std
+    y = net(x.half() if GPU else x)[-1].sigmoid().float()
     y = torch.nn.functional.interpolate(y, a.shape[:2], mode="bilinear", antialias=True, align_corners=False)
     save(to_a(y)[..., 0], out)
 
@@ -106,8 +110,7 @@ def dejpeg(image, out, below=80, **_):
 
 def upscale(image, out, scale=2, **_):
     net = spandrel(f"RealESRGAN_x{scale}plus.pth")
-    with torch.autocast("cuda", dtype=torch.float16, enabled=False):
-        save(to_a(tiled(net, to_t(rgb(image)), scale, 512, 24)), out)
+    save(to_a(tiled(net, to_t(rgb(image)), scale, 512, 24)), out)
 
 
 def similarity(reference, images, **_):
@@ -128,21 +131,37 @@ def similarity(reference, images, **_):
     return {"scores": [round(float((embed(p) * ref).sum()), 4) for p in images]}
 
 
-OPS = {f.__name__: f for f in (parse, alpha, dejpeg, upscale, similarity)}
+def classify(image, labels, **_):
+    """Zero-shot: which of the texts fits the picture best. labels: {key: [texts]}."""
+    from transformers import CLIPModel, CLIPProcessor
+    net, prep = model("clip", lambda: (CLIPModel.from_pretrained(str(M / "vision/fashion-clip")).to(DEV).eval(),
+                                       CLIPProcessor.from_pretrained(str(M / "vision/fashion-clip"))))
+    texts = [(k, t) for k, ts in labels.items() for t in ts]
+    x = prep(text=[t for _, t in texts], images=Image.open(image).convert("RGB"), return_tensors="pt", padding=True).to(DEV)
+    p = net(**x).logits_per_image[0].softmax(0).tolist()
+    scores = {k: round(sum(v for (kk, _), v in zip(texts, p) if kk == k), 4) for k in labels}
+    return {"scores": scores}
+
+
+OPS = {f.__name__: f for f in (parse, alpha, dejpeg, upscale, similarity, classify)}
 
 for line in sys.stdin:
     req = json.loads(line)
     t = time.perf_counter()
     try:
-        torch.cuda.reset_peak_memory_stats()
+        if GPU:
+            torch.cuda.reset_peak_memory_stats()
         with torch.inference_mode():
             res = OPS[req.pop("op")](**req) or {}
-        torch.cuda.synchronize()
-        res = {"ok": True, "time_s": round(time.perf_counter() - t, 2), "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2), **res}
+        if GPU:
+            torch.cuda.synchronize()
+        peak = round(torch.cuda.max_memory_allocated() / 2**30, 2) if GPU else 0.0
+        res = {"ok": True, "time_s": round(time.perf_counter() - t, 2), "peak_vram_gb": peak, **res}
     except Exception as e:
         traceback.print_exc()
-        torch.cuda.empty_cache()
+        if GPU:
+            torch.cuda.empty_cache()
         res = {"ok": False, "error": f"{type(e).__name__}: {e}"[:400]}
-    if torch.cuda.memory_reserved() > 6 * 2**30:
+    if GPU and torch.cuda.memory_reserved() > 6 * 2**30:
         torch.cuda.empty_cache()
     reply_to.write(json.dumps(res) + "\n")

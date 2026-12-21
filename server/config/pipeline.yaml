@@ -24,6 +24,8 @@ checks:
   min_change: 4.0           # mean change (0-255) inside the garment, else "not applied"
   min_area: 0.35            # new garment area relative to the old one
   max_outside_change: 0.5   # only meaningful with paste_back
+  max_extra_dark: 0.5       # share of the garment that is far darker than on its photo: a white shoe drawn black
+  dark_weight: 0.5          # when choosing among good tries, prefer the one without dark patches
 finish:
   face_paste_back: true
   upscale: fast             # off | fast (Real-ESRGAN x2) | quality (Stable Diffusion x4 upscaler on the person)

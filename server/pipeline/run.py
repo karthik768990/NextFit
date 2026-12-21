@@ -27,8 +27,8 @@ def upscale_failed(rec):
     return "failed" in rec.get("finish", {}).get("upscale", "")
 
 
-def run_batch(person_file, garments, outfits, cfg, out_dir, cache):
-    """Returns {outfit id: record}. Finished outfits (same inputs, settings and code) are skipped."""
+def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=None):
+    """person_cache: where the prepared body photo goes, when it must not lie next to the garments. Returns {outfit id: record}. Finished outfits (same inputs, settings and code) are skipped."""
     out_dir, cache = Path(out_dir), Path(cache)
     records, todo = {}, []
     for o in outfits:
@@ -45,7 +45,7 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache):
     if not todo:
         return records
     with Vision() as vision:
-        person = clean_person(person_file, cfg["render"]["canvas_scale"] if cfg["render"]["crops"] else 1, cfg, vision, cache / "ingest")
+        person = clean_person(person_file, cfg["render"]["canvas_scale"] if cfg["render"]["crops"] else 1, cfg, vision, Path(person_cache or cache / "ingest"))
         ready = {}
         for o, _ in todo:
             for k in ("bottom", "top", "layer", "footwear"):
