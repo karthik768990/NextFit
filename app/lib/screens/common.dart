@@ -33,12 +33,12 @@ class ClothScaffold extends ConsumerWidget {
       mood: ref.watch(moodProvider).value, moving: moving, child: Scaffold(appBar: appBar, body: SoftTop(child: Entrance(child: body))));
 }
 
-/// Sun or moon in the top bar: one press switches between light and dark. With "Switch every week" it holds until the week is over.
+/// Sun or moon in the top bar: one press switches between light and dark. It holds until the week is over.
 class ThemeButton extends ConsumerWidget {
   const ThemeButton({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final saved = ref.watch(lookProvider).value ?? ThemeMode.system;
+    final saved = ref.watch(lookProvider).value ?? ThemeMode.light;
     final dark = saved == ThemeMode.system ? MediaQuery.platformBrightnessOf(context) == Brightness.dark : saved == ThemeMode.dark;
     return IconButton(
         tooltip: dark ? 'Switch to light' : 'Switch to dark', iconSize: 22,
@@ -46,10 +46,7 @@ class ThemeButton extends ConsumerWidget {
         onPressed: () {
           HapticFeedback.selectionClick();
           final core = ref.read(coreProvider), to = dark ? ThemeMode.light : ThemeMode.dark;
-          act(context, () async {
-            final weekly = const {null, 'weekly'}.contains(await core.db.read('look'));
-            await (weekly ? core.db.write('lookOnce', onceKey(to, core.now())) : core.db.write('look', to.name));
-          });
+          act(context, () => core.db.write('lookOnce', onceKey(to, core.now())));
         });
   }
 }

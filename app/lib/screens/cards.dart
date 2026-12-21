@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -109,6 +111,54 @@ class BodyCard extends ConsumerWidget {
   }
 }
 
+/// What Android has to allow so that planning, pictures and reminders go on while the app is closed.
+const backgroundNeeds = [
+  (Permission.notification, 'Notifications'), (Permission.scheduleExactAlarm, 'Exact alarms'), (Permission.ignoreBatteryOptimizations, 'Run while the phone sleeps'),
+];
+
+Future<List<Permission>> missingPermissions() async {
+  if (kIsWeb) return const []; // the browser preview
+  try {
+    return [for (final (p, _) in backgroundNeeds) if (!await p.isGranted) p];
+  } on MissingPluginException {
+    return const [];
+  }
+}
+
+final missingProvider = FutureProvider<List<Permission>>((_) => missingPermissions());
+
+/// Asks for everything that is still missing, one Android question after the other.
+Future<void> allowBackground(WidgetRef ref) async {
+  final core = ref.read(coreProvider);
+  var blocked = false;
+  for (final p in await missingPermissions()) {
+    blocked |= (await p.request()).isPermanentlyDenied;
+  }
+  if (blocked) await openAppSettings(); // Android does not show the question any more
+  await core.refresh(); // reminders are set again, now to the minute
+  if (ref.context.mounted) ref.invalidate(missingProvider);
+}
+
+/// Shown by itself the first time. After that Home keeps a notice for as long as something is missing.
+Future<void> offerBackground(BuildContext context, WidgetRef ref) async {
+  final db = ref.read(coreProvider).db;
+  if (await db.read('backgroundAsked') == 'yes' || (await missingPermissions()).isEmpty || !context.mounted) return;
+  await db.write('backgroundAsked', 'yes');
+  if (!context.mounted) return;
+  final yes = await showModalBottomSheet<bool>(
+      context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (c) => SafeArea(
+          child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Let NextFit work in the background', style: Theme.of(c).textTheme.titleLarge), const SizedBox(height: 12),
+                const Text('Then your week is planned, your pictures arrive and ironing reminders come on time, also when the app is closed. Android asks you about each permission.'), const SizedBox(height: 20),
+                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
+                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+              ]))));
+  if (yes == true && context.mounted) await act(context, () => allowBackground(ref));
+}
+
 class AlarmCard extends StatefulWidget {
   const AlarmCard({super.key});
   @override
@@ -116,9 +166,6 @@ class AlarmCard extends StatefulWidget {
 }
 
 class _AlarmCardState extends State<AlarmCard> with WidgetsBindingObserver {
-  static const _all = [
-    (Permission.notification, 'Notifications'), (Permission.scheduleExactAlarm, 'Exact alarms'), (Permission.ignoreBatteryOptimizations, 'Run while the phone sleeps'),
-  ];
   Map<Permission, bool> on = {};
 
   @override
@@ -140,7 +187,7 @@ class _AlarmCardState extends State<AlarmCard> with WidgetsBindingObserver {
   }
 
   Future<void> _read() => attempt(() async {
-        final now = {for (final (p, _) in _all) p: await p.isGranted};
+        final now = {for (final (p, _) in backgroundNeeds) p: await p.isGranted};
         if (mounted) setState(() => on = now);
       });
 
@@ -155,9 +202,10 @@ class _AlarmCardState extends State<AlarmCard> with WidgetsBindingObserver {
       child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Reminders', style: Theme.of(context).textTheme.titleMedium),
-            for (final (p, name) in _all)
+            Text('Reminders and background work', style: Theme.of(context).textTheme.titleMedium),
+            for (final (p, name) in backgroundNeeds)
               ListTile(contentPadding: EdgeInsets.zero, title: Text(name), trailing: on[p] == true ? const Icon(Icons.check_circle) : OutlinedButton(onPressed: () => _ask(p), child: const Text('Allow'))),
+            const Text('Some phones (Xiaomi, Redmi, Realme, Oppo, Vivo, OnePlus) also stop apps by themselves: turn on Autostart for NextFit in the phone\'s settings.'), const SizedBox(height: 8),
             const Text('To test: press the button, lock the phone and wait one minute.'),
             Align(
                 alignment: Alignment.centerRight,

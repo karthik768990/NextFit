@@ -108,7 +108,7 @@ class _DeskState extends ConsumerState<_Desk> {
                   Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                     choice('Dark', dark, (v) {
                       dark = v;
-                      ref.read(coreProvider).db.write('look', v ? 'dark' : 'light');
+                      ref.read(coreProvider).db.write('lookOnce', onceKey(v ? ThemeMode.dark : ThemeMode.light, _now));
                     }), choice('Large text', large, (v) => large = v), choice('Small phone', small, (v) => small = v),
                     choice('After 7 PM', evening, (v) => evening = v), choice('Picture ready', picture, (v) => picture = v),
                   ]),

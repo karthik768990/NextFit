@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
 import '../state/state.dart';
+import 'cards.dart';
 import 'common.dart';
 import 'day.dart';
 
@@ -35,6 +36,11 @@ class HomeScreen extends ConsumerWidget {
           ],
           if (h.problem != null) ...[
             Notice('Server: ${h.problem}', icon: Icons.cloud_off_outlined, error: true, actions: [TextButton(onPressed: () => core.db.write('serverProblem', null), child: const Text('Hide'))]),
+            const SizedBox(height: 12),
+          ],
+          if (ref.watch(missingProvider).value?.isNotEmpty ?? false) ...[
+            Notice('NextFit may not run in the background yet. Reminders and new pictures can come late or not at all.', icon: Icons.notifications_off_outlined,
+                actions: [FilledButton(onPressed: () => act(context, () => allowBackground(ref)), child: const Text('Allow'))]),
             const SizedBox(height: 12),
           ],
           if (h.suggestion case final Item i?) ...[

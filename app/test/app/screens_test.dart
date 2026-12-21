@@ -8,6 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nextfit/data/db.dart';
+import 'package:nextfit/engine/models.dart';
+import 'package:nextfit/engine/rules.dart';
 import 'package:nextfit/main.dart';
 import 'package:nextfit/screens/common.dart';
 import 'package:nextfit/state/state.dart';
@@ -62,7 +64,7 @@ extension on WidgetTester {
     final w = World(DateTime(2026, 12, 27, 1));
     await runAsync(() async {
       await w.wardrobe();
-      await w.db.write('look', look);
+      if (look != null) await w.db.write('lookOnce', onceKey(ThemeMode.values.byName(look), time));
       if (seen) await w.db.write('setupSeen', 'yes');
       if (plan) {
         await w.db.write('setupDone', 'yes');
@@ -104,6 +106,8 @@ void main() {
     expect(find.text('Set up NextFit'), findsOneWidget);
     await t.shot('1_setup');
     await t.scrollUntilVisible(find.text('Continue to my wardrobe'), 200, scrollable: find.byType(Scrollable).first);
+    await t.ensureVisible(find.text('Continue to my wardrobe')); // the whole button, not just its edge
+    await t.settle();
     await t.tap(find.text('Continue to my wardrobe'));
     await t.settle();
     expect(find.text('Your week is not planned yet'), findsNothing, reason: 'Sunday 1 AM is still a day off');
@@ -173,9 +177,7 @@ void main() {
   });
 
   testWidgets('settings on a narrow phone with large text', (t) async {
-    final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3, look: 'system');
-    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
-    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3, look: 'dark');
     await t.pump(const Duration(seconds: 2));
     await t.shot('12_dark_narrow_home');
     await t.tab('Week');
@@ -198,18 +200,12 @@ void main() {
     await t.settle();
     await t.pump(const Duration(seconds: 1));
     expect(now(), Brightness.dark);
-    expect(await t.runAsync(() => w.db.read('look')), 'dark');
+    expect(await t.runAsync(() => w.db.read('lookOnce')), 'dark|2026-12-28');
     await t.shot('13_dark_home');
     await t.tap(find.byTooltip('Switch to light'));
     await t.settle();
     await t.pump(const Duration(seconds: 1));
     expect(now(), Brightness.light);
-    await t.tap(find.byTooltip('Settings'));
-    await t.settle();
-    await t.scrollUntilVisible(find.text('Same as phone'), 200, scrollable: find.byType(Scrollable).first);
-    await t.tap(find.text('Same as phone'));
-    await t.settle();
-    expect(await t.runAsync(() => w.db.read('look')), 'system');
     await t.end(w);
   });
 
@@ -234,12 +230,51 @@ void main() {
     await t.end(w);
   });
 
-  test('no two weeks in a row look the same, also over New Year', () {
-    expect(weekLook(DateTime.utc(2026, 12, 21)), ThemeMode.light);
+  test('a classic start is light, a casual start is dark, also over New Year', () {
+    final anchor = DateTime.utc(2026, 12, 21); // this Monday is classic
     for (var d = DateTime.utc(2025, 1, 6); d.year < 2032; d = d.add(const Duration(days: 7))) {
-      expect(weekLook(d.add(const Duration(days: 7))), isNot(weekLook(d)));
-      expect(weekLook(d.add(const Duration(days: 6))), weekLook(d));
+      expect(weekLook(d, anchor), genreOf(d, anchor) == Genre.classic ? ThemeMode.light : ThemeMode.dark);
+      expect(weekLook(d.add(const Duration(days: 6)), anchor), weekLook(d, anchor));
+      expect(weekLook(d.add(const Duration(days: 7)), anchor), isNot(weekLook(d, anchor)));
     }
+  });
+
+  testWidgets('changing the first kind of day changes light and dark with it', (t) async {
+    final w = await t.start(DateTime(2026, 12, 28, 8), look: null);
+    Brightness now() => Theme.of(t.element(find.byType(NavigationBar))).brightness;
+    expect(now(), Brightness.dark);
+    await t.runAsync(() => w.core.startWith(Genre.classic));
+    await t.settle();
+    await t.pump(const Duration(seconds: 1));
+    expect(now(), Brightness.light);
+    await t.end(w);
+  });
+
+  testWidgets('asks for the background permissions once, then keeps a notice until they are given', (t) async {
+    const channel = MethodChannel('flutter.baseflow.com/permissions/methods');
+    final given = <int>{}, asked = <int>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      if (c.method == 'checkPermissionStatus') return given.contains(c.arguments) ? 1 : 0;
+      if (c.method != 'requestPermissions') return null;
+      asked.addAll((c.arguments as List).cast<int>());
+      given.addAll(asked);
+      return {for (final p in c.arguments as List) p: 1};
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    expect(find.text('Let NextFit work in the background'), findsOneWidget);
+    await t.shot('14_background');
+    await t.tap(find.text('Not now'));
+    await t.settle();
+    expect(asked, isEmpty);
+    expect(await t.runAsync(() => w.db.read('backgroundAsked')), 'yes');
+    expect(find.textContaining('may not run in the background'), findsOneWidget);
+    await t.shot('15_background_notice');
+    await t.tap(find.text('Allow'));
+    await t.settle();
+    expect(asked.length, 3);
+    expect(find.textContaining('may not run in the background'), findsNothing);
+    await t.end(w);
   });
 
   testWidgets('every kind of day by light and by night', (t) async {

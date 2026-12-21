@@ -25,16 +25,6 @@ class SettingsScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 24),
-          Text('Look', style: t.titleLarge), const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 4, children: [
-            for (final (key, name) in const [('weekly', 'Switch every week'), ('system', 'Same as phone'), ('light', 'Light'), ('dark', 'Dark')])
-              ChoiceChip(label: Text(name), showCheckmark: false, selected: (kv['look'] ?? 'weekly') == key, onSelected: (_) => act(context, () async {
-                    await core.db.write('lookOnce', null);
-                    await core.db.write('look', key);
-                  })),
-          ]),
-          if ((kv['look'] ?? 'weekly') == 'weekly') Padding(padding: const EdgeInsets.only(top: 8), child: Text('${weekLook(homeDate(core.now())) == ThemeMode.light ? 'Light this week, dark' : 'Dark this week, light'} next week. The sun and moon icon changes it for one week.')),
-          const SizedBox(height: 24),
           Text('Planning', style: t.titleLarge),
           ListTile(
               contentPadding: EdgeInsets.zero, title: const Text('This week starts with'), subtitle: const Text('It switches by itself every week'),
@@ -43,6 +33,7 @@ class SettingsScreen extends ConsumerWidget {
                   onSelectionChanged: (s) async {
                     if (await confirm(context, 'Change the order?', 'The days from today on get new outfits.', 'Change') && context.mounted) await act(context, () => core.startWith(s.first));
                   })),
+          const Text('A week that starts with Classic is light, one that starts with Casual is dark. The sun and moon icon changes it until the week is over.'),
           _DarkTarget(double.tryParse(kv['darkTarget'] ?? '') ?? 0.7),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Quiet hours'), subtitle: const Text('No ironing reminders'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [hour('quietFrom', 2), const Text('  to  '), hour('quietTo', 6)])),
           const SizedBox(height: 16),

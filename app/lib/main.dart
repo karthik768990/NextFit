@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/cards.dart';
 import 'screens/common.dart';
 import 'screens/history.dart';
 import 'screens/home.dart';
@@ -35,7 +36,7 @@ Future<void> main() async {
 }
 
 class NextFit extends ConsumerWidget {
-  const NextFit({super.key, this.firstLook = ThemeMode.system});
+  const NextFit({super.key, this.firstLook = ThemeMode.light});
 
   /// Known before the first frame, so that the app does not flash in the wrong one.
   final ThemeMode firstLook;
@@ -75,7 +76,10 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       Navigator.popUntil(context, (r) => r.isFirst);
       setState(() => tab = 0);
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) => _catchUp());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      unawaited(_catchUp());
+      await attempt(() => offerBackground(context, ref));
+    });
   }
 
   @override
@@ -101,6 +105,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Future<void> _catchUp() async {
     if (!mounted) return;
     ref.invalidate(homeProvider);
+    ref.invalidate(missingProvider);
     await _shared();
     await attempt(ref.read(coreProvider).tick);
     await _sync();

@@ -76,17 +76,13 @@ final moodProvider = FutureProvider<Genre?>((ref) async {
   return genreOf(date, await core.anchor());
 });
 
-/// Light one week, dark the next. Counted from a fixed Monday, because week numbers would give two odd weeks in a row at New Year.
-ThemeMode weekLook(DateTime date) => (mondayOf(date).difference(DateTime.utc(2026, 12, 21)).inDays ~/ 7).isEven ? ThemeMode.light : ThemeMode.dark;
+/// A week that starts with a classic day is light, a week that starts with a casual day is dark. Those take turns by themselves.
+ThemeMode weekLook(DateTime date, DateTime anchor) => genreOf(mondayOf(date), anchor) == Genre.casual ? ThemeMode.dark : ThemeMode.light;
 
-/// 'look' is weekly (also when it is not set), system, light or dark. 'lookOnce' is a press on the sun or moon: it holds for one week.
-ThemeMode lookOf(Map<String, String> kv, DateTime now) {
-  final date = homeDate(now);
-  return switch (kv['look']) {
-    'light' => ThemeMode.light, 'dark' => ThemeMode.dark, 'system' => ThemeMode.system,
-    _ => ThemeMode.values.where((m) => kv['lookOnce'] == onceKey(m, now)).firstOrNull ?? weekLook(date),
-  };
-}
+/// 'lookOnce' is a press on the sun or moon. It holds until the week is over; then the rule above decides again.
+ThemeMode lookOf(Map<String, String> kv, DateTime now) =>
+    ThemeMode.values.where((m) => kv['lookOnce'] == onceKey(m, now)).firstOrNull ??
+    (kv['anchorMonday'] == null ? ThemeMode.light : weekLook(homeDate(now), parseDay(kv['anchorMonday']!)));
 
 String onceKey(ThemeMode m, DateTime now) => '${m.name}|${dayKey(mondayOf(homeDate(now)))}';
 

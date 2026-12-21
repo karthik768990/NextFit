@@ -257,6 +257,7 @@ class Core {
       await db.write('anchorMonday', dayKey(g == Genre.classic ? monday : monday.subtract(const Duration(days: 7))));
       await (db.delete(db.outfits)..where((o) => o.date.isBiggerOrEqualValue(dayKey(now())) & o.status.equals('planned'))).go();
       await db.delete(db.reserved).go();
+      await db.write('lookOnce', null); // light or dark follows the new order
     });
     if (await db.read('setupDone') == 'yes') await planWeek();
   }
