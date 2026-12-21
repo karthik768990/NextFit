@@ -1,4 +1,4 @@
-"""The chain: trousers -> top -> (layer) -> footwear. Works on many outfits at once, so each model loads once per step."""
+"""The chain, in the order of render.order: footwear -> trousers -> top -> (layer). Works on many outfits at once, so each model loads once per step."""
 import shutil
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from . import regions as R
 
 SIZE = (768, 1024)
 SHOE_SIZE = (896, 896)  # same pixel count as 768x1024, so the same speed
-SLOTS = (("bottom", "bottom", ["fashn"]), ("top", "top", ["idm"]), ("layer", "layer", ["idm"]), ("footwear", "shoe", None))
+SLOTS = {"bottom": ("bottom", None), "top": ("top", ["idm"]), "layer": ("layer", ["idm"]), "footwear": ("shoe", None)}
 
 
 def render_step(slot, key, models, items, cfg, vision, work):
@@ -31,9 +31,10 @@ def render_step(slot, key, models, items, cfg, vision, work):
         for i in open_items:
             it = items[i]
             canvas, labels = read_rgb(it["canvas"]), np.asarray(Image.open(it["labels"]))
-            # FastFit needs to see the whole body to find the feet.
-            box = R.box_for(slot, labels, r["crops"] and model != "fastfit")
-            square = slot == "shoe" and r["crops"] and model != "fastfit"
+            # For shoes, FastFit needs to see the whole body to find the feet.
+            close = r["crops"] and not (slot == "shoe" and model == "fastfit")
+            box = R.box_for(slot, labels, close)
+            square = slot == "shoe" and close
             person = save_png(R.cut(canvas, box, SHOE_SIZE if square else SIZE), it["dir"] / f"{key}_{model}_in.png")
             opening = None
             job = {"person": str(person), "garments": [str(it["garment"] / "prepared.png")], "slot": "top" if slot == "layer" else slot}
@@ -70,14 +71,17 @@ def render_step(slot, key, models, items, cfg, vision, work):
                 wh = (before.shape[1], before.shape[0])
                 new = cv2.resize(np.asarray(Image.open(seg)), wh, interpolation=cv2.INTER_NEAREST)
                 after = cv2.resize(raw, wh, interpolation=cv2.INTER_AREA if raw.shape[1] > wh[0] else cv2.INTER_LANCZOS4)
-                if r["paste_back"] and slot == "bottom":
+                if r["paste_back"] and slot == "bottom" and model == "fashn":  # only FASHN redraws the hem of the top
                     after, new = R.remove_false_hem(after, old, new)
-                alpha = R.change_mask(slot, old, new, opening) if r["paste_back"] else R.box_mask(old.shape) if r["crops"] else np.ones(old.shape, np.float32)
+                view_old = old
+                if r["paste_back"] and slot == "shoe":
+                    after, view_old, new = R.keep_trousers(before, after, old, new)
+                alpha = R.change_mask(slot, view_old, new, opening) if r["paste_back"] else R.box_mask(old.shape) if r["crops"] else np.ones(old.shape, np.float32)
                 if opening is not None and not r["paste_back"]:
                     alpha = alpha * (opening == 0)
-                t["drift_outside"] = round(float(np.abs(after.astype(np.int16) - before)[R.change_mask(slot, old, new, opening) == 0].mean()), 2)
+                t["drift_outside"] = round(float(np.abs(after.astype(np.int16) - before)[R.change_mask(slot, view_old, new, opening) == 0].mean()), 2)
                 if r["paste_back"]:
-                    after = R.match_surroundings(before, after, old, new, alpha)
+                    after = R.match_surroundings(before, after, view_old, new, alpha)
                     after = R.remove_outline(after, new, slot)
                 garment = R.has(new, R.GARMENT[slot])
                 if opening is not None:
@@ -89,7 +93,7 @@ def render_step(slot, key, models, items, cfg, vision, work):
                         after, t["colour"] = colour.correct(after, garment, ref, r["colour_strength_l"], r["colour_strength_ab"])
                 result_canvas = R.put(canvas, after, box, alpha)
                 now = R.cut(result_canvas, box)
-                t["problems"], numbers = check_step(slot, before, now, alpha, old, new, cfg, r["paste_back"], opening)
+                t["problems"], numbers = check_step(slot, before, now, alpha, view_old, new, cfg, r["paste_back"], opening)
                 t.update(numbers)
                 if garment.any():
                     ys, xs = np.where(garment)
@@ -122,7 +126,8 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
         d.mkdir(parents=True, exist_ok=True)
         shutil.copy2(person / "canvas.png", d / "start.png")
         state[o["id"]] = {"canvas": d / "start.png", "labels": person / "labels.png", "dir": d, "steps": []}
-    for key, slot, models in SLOTS:
+    for key in r["order"]:
+        slot, models = SLOTS[key]
         group = [o for o in outfits if o.get(key)]
         if not group:
             continue
@@ -131,7 +136,7 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
             folder, info, description = garments[o[key]]
             s = state[o["id"]]
             items.append({"name": o["id"], "canvas": s["canvas"], "labels": s["labels"], "dir": s["dir"], "garment": folder, "info": info, "description": description})
-        for o, it, rec in zip(group, items, render_step(slot, key, models or r["footwear_models"], items, cfg, vision, work)):
+        for o, it, rec in zip(group, items, render_step(slot, key, models or r[f"{key}_models"], items, cfg, vision, work)):
             state[o["id"]].update(canvas=it["canvas"], labels=it["labels"])
             state[o["id"]]["steps"].append({**rec, "garment": o[key]})
     return state

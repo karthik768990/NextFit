@@ -1,6 +1,7 @@
 """Shared helpers: config, atomic files, the vision helper process, and model runs in their own process."""
 import copy
 import hashlib
+import ctypes
 import json
 import os
 import select
@@ -83,6 +84,11 @@ def free_vram_gib():
     return float(out.splitlines()[0]) / 1024
 
 
+def die_with_parent():
+    """Runs in a new child: the kernel kills it when the pipeline dies in any way, so no model is left holding GPU memory."""
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)  # 1 = PR_SET_PDEATHSIG
+
+
 def wait_for_vram(need, minutes):
     end, said = time.time() + minutes * 60, False
     while (free := free_vram_gib()) < need:
@@ -104,7 +110,7 @@ class Vision:
         LOGS.mkdir(exist_ok=True)
         self.p = subprocess.Popen([SERVER / "envs/vision/.venv/bin/python", SERVER / "pipeline/vision_worker.py"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=open(LOGS / "vision_worker.log", "a"),
-                                  text=True, bufsize=1, start_new_session=True)
+                                  text=True, bufsize=1, start_new_session=True, preexec_fn=die_with_parent)
 
     def close(self):
         if self.p:
@@ -181,7 +187,7 @@ def run_model(name, jobs, cfg, cache):
         t0 = time.time()
         with open(logfile, "w") as f:
             p = subprocess.Popen([py, RUNNERS / runner, "--jobs", spec, "--slot", next(iter(todo.values()))["slot"]],
-                                 stdout=f, stderr=subprocess.STDOUT, start_new_session=True)
+                                 stdout=f, stderr=subprocess.STDOUT, start_new_session=True, preexec_fn=die_with_parent)
             try:
                 p.wait(cfg["runtime"]["load_timeout_s"] + cfg["runtime"]["job_timeout_s"] * len(todo))
             except subprocess.TimeoutExpired:

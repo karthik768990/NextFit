@@ -159,7 +159,7 @@ def sheets(outfits):
             ys, xs = np.where(np.isin(seg, ids_))
             if len(ys):
                 y = int(ys.min() + at * (ys.max() - ys.min()))
-                centres.append((part, int(np.median(xs)) if part != "footwear" else int((xs.min() + xs.max()) / 2), y))
+                centres.append((part, int(np.median(xs)) if part != "footwear" else int(np.median(xs[xs <= (xs.min() + xs.max()) / 2])), y))  # one shoe, not the floor between them
         W = Image.new("RGB", (90 + (len(centres) + 1) * (tile + 12), 50 + 3 * (tile + 12)), "white")
         d = ImageDraw.Draw(W)
         for c, t in enumerate(["whole image", *(p for p, _, _ in centres)]):
@@ -181,11 +181,16 @@ def sheets(outfits):
         log(f"SHEET sheets/zoom_{o}.png")
     key_file.write_text(json.dumps(key, indent=1))
     form = V / "sheets/scores.csv"
-    if not form.exists():
-        with open(form, "w", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(["sheet", "label", "sharpness(1-5)", "garment_accuracy(1-5)", "colour(1-5)", "artifacts(1-5, 5=none)", "comment"])
-            w.writerows([[f"zoom_{o}", x, "", "", "", "", ""] for o in ids for x in "ABC"])
+    head = ["sheet", "label", "sharpness(1-5)", "garment_accuracy(1-5)", "colour(1-5)", "artifacts(1-5, 5=none)", "comment"]
+    old = list(csv.DictReader(open(form))) if form.exists() else []
+    rows = {(r["sheet"], r["label"]): r for r in old if any((r[c] or "").strip() for c in head[2:])}  # never lose a score
+    for o in ids:
+        for x in "ABC":
+            rows.setdefault((f"zoom_{o}", x), {"sheet": f"zoom_{o}", "label": x})
+    with open(form, "w", newline="") as f:
+        w = csv.DictWriter(f, head, restval="")
+        w.writeheader()
+        w.writerows(rows[k] for k in sorted(rows))
     print("Score in sheets/scores.csv, then run: run_validation.py reveal")
 
 

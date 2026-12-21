@@ -2,7 +2,7 @@
 
 Takes one person photo and separate garment photos, and returns the person wearing the outfit.
 
-Order: **FASHN v1.5** (trousers) → **IDM-VTON** (top, then an optional open layer) → **OmniTry** (footwear; FastFit is the fallback).
+Order: **OmniTry** (footwear; FastFit is the fallback) → **FastFit** (trousers; FASHN v1.5 is the fallback) → **IDM-VTON** (top, then an optional open layer). The shoes come first so that the trouser hem is drawn to fit them. `render.order` changes this.
 
 ## Layout
 

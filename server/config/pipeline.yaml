@@ -7,8 +7,8 @@ ingest:
   min_garment_px: 1024
   matte_size: 2048          # BiRefNet_HR input size
 render:
-  seeds: [123]              # tried in order
-  best_of: 1                # how many seeds to render and compare per step
+  seeds: [123, 42, 2026]    # tried in order
+  best_of: 3                # how many seeds to render and compare per step; 1 is about 3x faster
   extra_seeds: [7, 99]      # used only when every seed above fails its checks
   canvas_scale: 2           # person photo is enlarged once at the start, so close-ups keep their detail
   crops: true               # close-up crop per garment
@@ -16,6 +16,8 @@ render:
   colour_correction: true
   colour_strength_l: 0.6    # lightness is corrected less, because shading belongs to the photo
   colour_strength_ab: 0.9
+  order: [footwear, bottom, top, layer]   # shoes first, so the trouser hem is drawn to fit the new shoes
+  bottom_models: [fastfit, fashn]   # FastFit keeps folds and seams; FASHN draws smooth, plastic-looking cloth
   footwear_models: [omnitry, fastfit]
   layer_open_width: 0.30    # share of the torso left open so the inner top stays visible
 checks:

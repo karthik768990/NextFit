@@ -10,6 +10,7 @@ CHANGE = {"top": ("top", "dress", "scarf", "arms", "torso"), "layer": ("top", "d
           "bottom": ("pants", "skirt", "belt", "legs"), "shoe": ("feet",)}
 PROTECT = {"top": ("face", "hair", "glasses", "hat", "hands"), "layer": ("face", "hair", "glasses", "hat", "hands"),
            "bottom": ("top", "dress", "scarf", "arms", "hands", "face", "hair"), "shoe": ("hands",)}
+CLOTH = ("top", "dress", "skirt", "pants", "belt", "scarf")
 FULL = 3 / 4
 
 
@@ -85,6 +86,23 @@ def disk(r):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 
 
+def covered_heels(cloth, old, new, down=0.6):
+    """The side of each shoe where the old trousers hung down over it. The trousers model draws that heel in full, so it is
+    taken whole from the new image; half of each leaves a broken heel. The rest of the shoe, with its laces, stays."""
+    out = np.zeros(old.shape, bool)
+    n, comp, st, _ = cv2.connectedComponentsWithStats(old.astype(np.uint8))
+    for i in range(1, n):
+        x, y, w, h, area = st[i]
+        if area < 0.1 * st[1:, 4].max():
+            continue
+        pad = w // 8
+        x0, x1, top, low = max(0, x - pad), min(old.shape[1], x + w + pad), max(0, y - h // 2), y + round(down * h)
+        hangs = cloth[y + round(0.15 * h):low, x0:x1].any(0)
+        hangs = cv2.dilate(hangs.astype(np.uint8)[None], np.ones((1, 2 * pad + 1), np.uint8))[0] > 0
+        out[top:low, x0:x1] |= (old | new)[top:low, x0:x1] & hangs
+    return out
+
+
 def change_mask(slot, old, new, opening=None):
     """Soft 0-1 mask of what the step may repaint, from the labels before and after."""
     region = has(old, CHANGE[slot]) | has(new, CHANGE[slot])
@@ -96,17 +114,30 @@ def change_mask(slot, old, new, opening=None):
         near = cv2.dilate(region.astype(np.uint8), disk(max(3, old.shape[0] // 25))) > 0
         region |= near & (has(old, ("legs",)) | has(new, ("legs",)))
     else:
-        protect |= has(old, ("feet",)) & ~has(new, GARMENT[slot])
+        shoes = has(old, ("feet",)) & ~has(new, GARMENT[slot])
+        if slot == "bottom":  # the line where the old hem met the shoe still holds bits of the old trousers: redraw it
+            # The new hem too: the soft edge of the paste must fall on the shoe below it, or it blurs the hem.
+            rim = shoes & (cv2.dilate((has(old, CHANGE[slot]) | has(new, GARMENT[slot])).astype(np.uint8), disk(max(4, old.shape[0] // 80))) > 0)
+            rim |= covered_heels(has(old, GARMENT[slot]), has(old, ("feet",)), has(new, ("feet",)))
+            shoes &= ~rim
+            region |= rim
+        protect |= shoes
     n, comp, st, _ = cv2.connectedComponentsWithStats(region.astype(np.uint8))
     if n > 1:
         region = np.isin(comp, [i for i in range(1, n) if st[i, 4] > 0.01 * st[1:, 4].max()])
-    r = max(3, old.shape[0] // (40 if slot == "shoe" else 130))
+    r = max(3, old.shape[0] // (30 if slot == "shoe" else 130))
     grown = cv2.dilate(region.astype(np.uint8), disk(r))
     grown = cv2.morphologyEx(grown, cv2.MORPH_CLOSE, disk(r))
     grown[protect] = 0
     if opening is not None:
         grown[opening > 0] = 0
     f = max(2, old.shape[0] // 250)
+    if slot == "shoe":
+        # Full strength right up to the hem: a fade there would let the old shoe shine through. The trousers stay as they are.
+        hem = has(old, CLOTH)
+        soft = cv2.GaussianBlur(cv2.erode(grown | hem, disk(f)).astype(np.float32), (0, 0), f / 2) * (grown > 0)
+        soft[hem] = 0
+        return soft
     inner = cv2.erode(grown, disk(f)).astype(np.float32)
     return cv2.GaussianBlur(inner, (0, 0), f / 2) * (grown > 0)
 
@@ -125,6 +156,73 @@ def match_surroundings(before, after, old, new, alpha):
     field = cv2.resize(d / np.maximum(k, 1e-3)[..., None] * np.clip(k * 50, 0, 1)[..., None], old.shape[::-1], interpolation=cv2.INTER_LINEAR)
     soft = cv2.GaussianBlur((new == 0).astype(np.float32), (0, 0), 1.5)[..., None] * (new == 0)[..., None]
     return (after + field * soft).round().clip(0, 255).astype(np.uint8)
+
+
+def keep_trousers(before, after, old, new):
+    """Shoe models also redraw the trousers. Keep the dressed ones: each new shoe is moved up until it sits under their hem,
+    and the few pixels still bare are covered by stretching the cloth. Returns (after, old labels, new labels)."""
+    h, w = old.shape
+    cloth, feet = has(old, CLOTH), has(old, ("feet",))
+    if not cloth.any() or not feet.any():
+        return after, old, new
+    near = cv2.dilate(feet.astype(np.uint8), disk(h // 14)) > 0
+    lab = cv2.cvtColor(before.astype(np.float32) / 255, cv2.COLOR_RGB2LAB)
+    body, shoe = np.median(lab[cloth & ~near], 0) if (cloth & ~near).any() else None, np.median(lab[feet], 0)
+    if body is not None and np.linalg.norm(body - shoe) > 25:  # bits of the old shoe that were labelled as trousers
+        leak = cloth & near & (np.linalg.norm(lab - shoe, axis=2) < 0.6 * np.linalg.norm(lab - body, axis=2))
+        leak = cv2.morphologyEx(leak.astype(np.uint8), cv2.MORPH_OPEN, disk(1))
+        cloth &= ~(cv2.dilate(leak, disk(2)) > 0)
+    spare = has(old, CLOTH) & ~cloth
+    cloth &= ~(cv2.dilate((feet | spare).astype(np.uint8), disk(max(2, h // 200))) > 0)  # this rim is half old shoe
+    # Even out the hem line.
+    smooth = cv2.GaussianBlur(cloth.astype(np.float32), (0, 0), max(1.5, h / 160)) > 0.5
+    cloth = np.where(near, smooth & (cloth | feet | spare | has(old, CLOTH)), cloth)
+    low = np.where(cloth.any(0), h - 1 - cloth[::-1].argmax(0), -1)
+
+    # Move each shoe up by the height of the bare strip between the hem and its top.
+    after, new = after.copy(), new.copy()
+    n, comp, st, mid = cv2.connectedComponentsWithStats(has(new, ("feet",)).astype(np.uint8))
+    shoes = [k for k in range(1, n) if st[k, 4] > 0.2 * st[1:, 4].max()]
+    cut_at = [0] + [int((a + b) / 2) for a, b in zip(sorted(mid[k][0] for k in shoes), sorted(mid[k][0] for k in shoes)[1:])] + [w]
+    for x0, x1 in zip(cut_at, cut_at[1:]):
+        part = has(new[:, x0:x1], ("feet",))
+        cols = np.where(part.any(0) & (low[x0:x1] >= 0))[0]
+        if len(cols) < 10:
+            continue
+        top = part[:, cols].argmax(0)
+        bare = top - low[x0:x1][cols]
+        # Only where the model put its own trousers between our hem and the shoe; a sloping instep over the floor is fine.
+        bare = bare[(bare > 0) & has(new[:, x0:x1], CLOTH)[(top - 3).clip(0), cols]]
+        up = int(np.clip(np.percentile(bare, 75) + h // 110, 0, h // 12)) if len(bare) > 0.2 * len(cols) else 0
+        if up:
+            rows_from = np.minimum(np.arange(h) + up, h - 1)
+            after[:, x0:x1], new[:, x0:x1] = after[rows_from, x0:x1], new[rows_from, x0:x1]
+
+    # The model's trousers may be wider than ours: there the photo stays as it was.
+    wider = (cv2.dilate(has(new, CLOTH).astype(np.uint8), disk(4)) > 0) & (old == 0) & ~has(new, ("feet",))
+    after[wider] = before[wider]
+
+    # What is still bare: stretch the cloth of that column down to it.
+    gap = has(new, CLOTH) & (feet | spare | has(old, CLOTH)) & ~cloth
+    dressed = np.where(cloth[..., None], before, after)
+    ys, xs = np.where(gap)
+    cols = np.where(low >= 0)[0]
+    if len(ys) and len(cols):
+        at = np.searchsorted(cols, xs).clip(0, len(cols) - 1)
+        left = cols[np.maximum(at - 1, 0)]
+        col = np.where(np.abs(left - xs) < np.abs(cols[at] - xs), left, cols[at])
+        dressed[ys, xs] = before[(low[col] - 2 - (ys - low[col]).clip(0) // 2).clip(0), col]
+    hem = cloth | gap
+    soft = cv2.GaussianBlur(hem.astype(np.float32), (0, 0), 0.8)[..., None]
+    out = (after * (1 - soft) + dressed * soft).round().clip(0, 255).astype(np.uint8)
+    out[cv2.erode(cloth.astype(np.uint8), disk(3)) > 0] = before[cv2.erode(cloth.astype(np.uint8), disk(3)) > 0]
+    # Labels: the trousers are fixed except for a thin line along the new hem, which comes from `out`.
+    seam = (cv2.dilate((near & ~hem).astype(np.uint8), disk(3)) > 0) & hem & near
+    old = old.copy()
+    old[(has(old, CLOTH) & ~cloth) | seam & (feet | spare | has(old, CLOTH)) | gap] = ID["feet"]
+    new[has(new, CLOTH) & ~hem] = 0
+    new[hem] = ID["pants"]
+    return out, old, new
 
 
 def remove_false_hem(after, old, new):
@@ -164,7 +262,7 @@ def remove_outline(after, new, slot):
     wall = new == 0
     dist = cv2.distanceTransform(wall.astype(np.uint8), cv2.DIST_L2, 5)
     far = dist > wide
-    ring = wall & ~far
+    ring = wall & ~far & (cv2.dilate(has(new, ("feet",)).astype(np.uint8), disk(wide)) == 0)  # keep the shadow of the shoes
     if slot == "shoe" or not far.any() or not ring.any():  # shoes cast real shadows there
         return after
     _, lab = cv2.distanceTransformWithLabels((~far).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)

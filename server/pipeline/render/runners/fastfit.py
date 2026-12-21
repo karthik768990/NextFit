@@ -2,10 +2,12 @@
 
 Deviation: FastFit's multi-reference mask always covers the whole outfit, so a shoe-only run would
 invent new clothes. For --slot shoe the mask is limited to shoes and feet, from FastFit's own parsers.
+For --slot bottom the official mask is one block from toe to toe with the shoes cut out: legs flare into it and the hem is
+chopped off at the shoe. leg_mask follows each leg instead and reaches a little over the shoe, so the hem can fall on it.
 """
 import sys
 
-from common import MODELS, main, use_repo
+from common import JOB, MODELS, main, use_repo
 
 W = MODELS / "fastfit" / "weights"
 STEPS, GUIDANCE, REF_HEIGHT = 50, 2.5, 1024  # generate_image defaults; 1024 = highest reference detail
@@ -51,6 +53,44 @@ def shoe_mask(dense, lip, atr):
     return Image.fromarray(raised * 255)
 
 
+def leg_mask(lip, atr, margin, over_shoe=0.35):
+    """Trousers and legs, widened by `margin` of the leg's own width, plus the upper part of each shoe under them."""
+    import cv2
+    import numpy as np
+    from PIL import Image
+    from parse_utils.automasker import ATR_MAPPING, LIP_MAPPING, part_mask_of
+
+    def parts(*names):
+        return ((part_mask_of([n for n in names if n in LIP_MAPPING], lip, LIP_MAPPING) > 0)
+                | (part_mask_of([n for n in names if n in ATR_MAPPING], atr, ATR_MAPPING) > 0))
+
+    legs = parts("Pants", "Skirt", "Belt", "Jumpsuits", "Left-leg", "Right-leg").astype(np.uint8)
+    shoes = parts("Left-shoe", "Right-shoe").astype(np.uint8)
+    keep = parts("Upper-clothes", "Coat", "Dress", "Left-arm", "Right-arm", "Face", "Hair") & (legs == 0)
+    if legs.sum() < 2000:
+        return None
+    legs = cv2.morphologyEx(legs, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    h, w = legs.shape
+    ys = np.where(legs.any(1))[0]
+    low = legs[int(ys[0] + 0.75 * np.ptp(ys)):ys[-1]]  # below the knee: width of one leg
+    two = max(1, cv2.connectedComponents(low)[0] - 1)
+    side = max(6, int(np.median(low.sum(1)) / min(two, 2) * margin))
+    out = cv2.dilate(legs, np.ones((5, 2 * side + 1), np.uint8))
+    n, comp, st, _ = cv2.connectedComponentsWithStats(shoes)
+    for k in range(1, n):
+        x, y, sw, sh, area = st[k]
+        if area < 300:
+            continue
+        band = np.zeros_like(out)
+        band[max(0, y - 10):int(y + sh * over_shoe)] = 1
+        # Straight down from the leg above it, not out to the toe.
+        above = cv2.dilate(legs, np.ones((2 * int(sh * over_shoe + 10) + 1, side + 1), np.uint8))
+        out |= band & above
+    out[keep] = 0
+    out = cv2.GaussianBlur(out * 255, (9, 9), 0)
+    return Image.fromarray(((out > 100) * 255).astype(np.uint8))
+
+
 def infer(ctx, person, garments, slot, seed):
     import numpy as np
     import torch
@@ -67,7 +107,11 @@ def infer(ctx, person, garments, slot, seed):
         refs = dict(zip(("lower", "upper", "shoe"), garments))
     else:
         part = {"top": "upper", "bottom": "lower"}[slot]
-        mask = cloth_agnostic_mask(dense, lip, atr, part=part)
+        mask = leg_mask(lip, atr, JOB.get("leg_margin", 0.25)) if slot == "bottom" else None
+        if mask is None:
+            mask = cloth_agnostic_mask(dense, lip, atr, part=part)
+        if JOB.get("save_mask"):
+            mask.save(JOB["save_mask"])
         refs = {part: garments[0]}
 
     images, labels, active = [], [], []

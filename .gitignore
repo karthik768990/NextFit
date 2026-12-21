@@ -49,3 +49,17 @@ logs/
 Thumbs.db
 .idea/
 .vscode/
+
+# NextFit app and server: private data, keys, tool installs, build output
+/server/data/
+/.toolchain/
+*.jks
+*.keystore
+key.properties
+/app/build/
+/app/.dart_tool/
+/app/.gradle/
+/app/android/.gradle/
+/app/android/local.properties
+/app/android/.kotlin/
+.flutter-plugins*
