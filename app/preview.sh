@@ -2,7 +2,7 @@
 # Shows the app in a browser with sample clothes: no phone, no APK, no server.
 #   bash app/preview.sh        then open http://localhost:8085 (VS Code forwards the port by itself)
 # Saved changes show up in the open page by themselves. Press q to stop.
-#   bash app/preview.sh stop   stops a copy that is still running somewhere
+#   bash app/preview.sh stop   stops a copy that is still running (PORT=... picks another copy)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export PATH="$PWD/../.toolchain/flutter/bin:$PATH"
@@ -15,7 +15,7 @@ if ss -ltn | grep -qE "127.0.0.1:($PORT|$((PORT + 1))) "; then
   [ "${1:-}" = stop ] || exit 1
 fi
 if [ "${1:-}" = stop ]; then
-  pkill -u "$(id -u)" -f "lib/preview.dart" || true; pkill -u "$(id -u)" -f "preview_proxy.py" || true
+  pkill -u "$(id -u)" -f "web-port $((PORT + 1)) .*lib/preview.dart" || true; pkill -u "$(id -u)" -f "preview_proxy.py $PORT " || true
   echo "Stopped."; exit 0
 fi
 echo "Starting. This takes about a minute."
