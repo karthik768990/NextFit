@@ -12,5 +12,6 @@ PID=$(mktemp); SEEN=$(mktemp)
 ( while sleep 1; do
     if [ -s "$PID" ] && [ -n "$(find lib -name '*.dart' -newer "$SEEN" -print -quit)" ]; then touch "$SEEN"; kill -USR2 "$(cat "$PID")" 2>/dev/null || true; fi
   done ) & WATCH=$!
-trap 'kill $WATCH 2>/dev/null; rm -f "$PID" "$SEEN"' EXIT
-flutter run -d web-server --web-hostname 127.0.0.1 --web-port "${PORT:-8085}" --pid-file "$PID" -t lib/preview.dart "$@"
+PORT=${PORT:-8085}; python3 preview_proxy.py "$PORT" $((PORT + 1)) & PROXY=$!
+trap 'kill $WATCH $PROXY 2>/dev/null; rm -f "$PID" "$SEEN"' EXIT
+flutter run -d web-server --web-hostname 127.0.0.1 --web-port $((PORT + 1)) --pid-file "$PID" -t lib/preview.dart "$@"

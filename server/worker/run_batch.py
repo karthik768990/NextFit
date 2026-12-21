@@ -15,6 +15,10 @@ from pipeline.run import run_batch
 
 SERVER = Path(__file__).resolve().parents[1]
 DATA = Path(os.environ.get("NEXTFIT_DATA", SERVER / "data"))
+if len(sys.argv) == 2 and (link := SERVER / "data/batches" / sys.argv[1]).is_symlink():
+    # A test with its own data folder: the pause command drops the environment, so the worker leaves this link.
+    DATA = link.resolve().parents[1]
+    os.environ["NEXTFIT_DATA"] = str(DATA)
 
 
 def vault(mode, path, data=b""):

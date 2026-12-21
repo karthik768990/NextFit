@@ -113,7 +113,7 @@ def do_batch(chosen, shoes):
 
     outfits = sum(r["kind"] == "outfit" for r, _ in chosen)
     need, minutes, free = NEED_GB["shoes" if shoes else "outfits"], limit_minutes(shoes, outfits), free_gb()
-    marks = ",".join("?" * len(ids))
+    marks, link = ",".join("?" * len(ids)), None
     if free >= need:
         cmd = [str(SERVER / "worker/run_batch.sh"), batch]
     elif not os.access(GPU_COMMAND, os.X_OK):
@@ -124,6 +124,9 @@ def do_batch(chosen, shoes):
         return wait(ids, folder, "An earlier pause of another job has not been undone")
     else:
         cmd = ["sudo", "-n", GPU_COMMAND, "run", str(need), str(minutes), batch]
+        if DATA != SERVER / "data":  # tests only, see run_batch.py
+            link = SERVER / "data/batches" / batch
+            link.symlink_to(folder)
     print(f"BATCH {batch}: {len(chosen)} job(s), {shoes} new shoe(s), {free:.0f} GB free, need {need}, limit {minutes} min, {'pausing others' if cmd[0] == 'sudo' else 'no pause'}", flush=True)
     with db.connect() as c:
         c.execute(f"UPDATE jobs SET status='running', note='', started=? WHERE id IN ({marks})", (time.time(), *ids))
@@ -131,6 +134,8 @@ def do_batch(chosen, shoes):
     # The pause command keeps the limit itself; two extra minutes let it put the other jobs back.
     code = run(cmd, minutes + (2 if cmd[0] == "sudo" else 0))
     wipe_memory()
+    if link:
+        link.unlink(missing_ok=True)
     left = PAUSE_STATE.exists() and cmd[0] == "sudo" and pause_left_over()
     result = json.loads((folder / "result.json").read_text()) if (folder / "result.json").exists() else {}
     with db.connect() as c:
