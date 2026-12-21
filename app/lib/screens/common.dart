@@ -1,0 +1,76 @@
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../engine/models.dart';
+import '../state/state.dart';
+
+const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+String longDay(DateTime d) => '${dayNames[d.weekday - 1]}, ${d.day} ${_months[d.month - 1]}';
+String genreName(Genre g) => g == Genre.classic ? 'Classic' : 'Casual';
+String toneName(Tone t) => const {Tone.light: 'Light', Tone.medium: 'Medium', Tone.dark: 'Dark'}[t]!;
+
+ThemeData theme(Brightness b) {
+  final c = ColorScheme.fromSeed(seedColor: const Color(0xFF24476B), brightness: b);
+  return ThemeData(
+      colorScheme: c, useMaterial3: true,
+      cardTheme: CardThemeData(elevation: 0, color: c.surfaceContainerLow, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()));
+}
+
+/// A picture from the phone's storage, with a calm stand-in when it is missing.
+class Photo extends StatelessWidget {
+  const Photo(this.path, {super.key, this.fit = BoxFit.contain, this.label});
+  final String? path, label;
+  final BoxFit fit;
+  @override
+  Widget build(BuildContext context) {
+    final none = Center(child: Icon(Icons.checkroom, size: 32, color: Theme.of(context).colorScheme.outline));
+    return path == null ? none : Image.file(File(path!), fit: fit, semanticLabel: label, gaplessPlayback: true, errorBuilder: (_, _, _) => none);
+  }
+}
+
+class Notice extends StatelessWidget {
+  const Notice(this.text, {super.key, this.icon = Icons.info_outline, this.actions = const [], this.error = false});
+  final String text;
+  final IconData icon;
+  final List<Widget> actions;
+  final bool error;
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Card(
+        color: error ? c.errorContainer : c.secondaryContainer,
+        child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(icon, size: 20), const SizedBox(width: 12), Expanded(child: Text(text))]),
+              if (actions.isNotEmpty) Align(alignment: Alignment.centerRight, child: Wrap(spacing: 8, children: actions)),
+            ])));
+  }
+}
+
+/// Runs a step, shows that it is working, and says what went wrong. Returns true when it worked.
+Future<bool> act(BuildContext context, Future<void> Function() step, {String? done, String? busy}) async {
+  final bar = ScaffoldMessenger.of(context), nav = Navigator.of(context, rootNavigator: true);
+  if (busy != null) {
+    showDialog(
+        context: context, barrierDismissible: false, useRootNavigator: true,
+        builder: (_) => PopScope(canPop: false, child: AlertDialog(content: Row(children: [const CircularProgressIndicator(), const SizedBox(width: 20), Expanded(child: Text(busy))]))));
+  }
+  final problem = await attempt(step);
+  if (busy != null) nav.pop();
+  bar.clearSnackBars();
+  if (problem != null || done != null) bar.showSnackBar(SnackBar(content: Text(problem ?? done!), duration: Duration(seconds: problem == null ? 3 : 8)));
+  return problem == null;
+}
+
+Future<bool> confirm(BuildContext context, String title, String text, String yes) async =>
+    await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(title: Text(title), content: Text(text), actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+              FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+            ])) ??
+    false;

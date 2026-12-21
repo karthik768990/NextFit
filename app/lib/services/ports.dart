@@ -1,0 +1,72 @@
+/// What the core needs from the outside world. Tests use simple stand-ins.
+library;
+
+import 'dart:typed_data';
+
+/// One message on the phone, now or later. [ironing] adds the Done and Remind later buttons.
+class Message {
+  const Message(this.id, this.at, this.title, this.body, {this.ironing, this.gone});
+  final int id;
+  final DateTime at;
+  final String title, body;
+
+  /// The outfit day an ironing reminder belongs to.
+  final String? ironing;
+
+  /// When it disappears by itself, so that hourly reminders never pile up.
+  final Duration? gone;
+}
+
+abstract class Phone {
+  /// Replaces everything that was scheduled before.
+  Future<void> schedule(List<Message> messages);
+
+  /// Wakes the app at this time, even when the phone sleeps.
+  Future<void> wakeAt(DateTime time);
+
+  /// Runs a sync as soon as there is a connection, and again until it is finished.
+  Future<void> syncSoon();
+}
+
+class ServerError implements Exception {
+  ServerError(this.status, this.message, {this.missing = const []});
+  final int status;
+  final String message;
+  final List<String> missing;
+  @override
+  String toString() => message;
+}
+
+/// The server cannot be reached. Everything on the phone goes on without it.
+class Offline implements Exception {
+  @override
+  String toString() => 'The server cannot be reached.';
+}
+
+class RenderRequest {
+  const RenderRequest(this.date, this.topId, this.bottomId, this.footwearId, this.layerId, this.replaces);
+  final String date, topId, bottomId, footwearId;
+  final String? layerId, replaces;
+  Map<String, dynamic> toJson() => {'date': date, 'topId': topId, 'bottomId': bottomId, 'footwearId': footwearId, 'layerId': ?layerId, 'replaces': ?replaces};
+}
+
+class JobInfo {
+  const JobInfo(this.id, this.status, this.note);
+  final String id, status, note;
+  factory JobInfo.fromJson(Map<String, dynamic> j) => JobInfo(j['jobId'], j['status'], j['note'] ?? '');
+}
+
+abstract class Server {
+  Future<Map<String, dynamic>> health();
+  Future<Map<String, dynamic>> ingest(String id, Uint8List photo, String fileName, String? slot);
+  Future<void> saveItem(String id, Map<String, dynamic> body);
+  Future<void> deleteItem(String id);
+  Future<List<Map<String, dynamic>>> items();
+  Future<Uint8List> itemImage(String id, String which);
+  Future<void> uploadBody(Uint8List photo, String fileName);
+  Future<List<JobInfo>> render(List<RenderRequest> outfits);
+  Future<JobInfo> job(String id);
+  Future<Uint8List> picture(String jobId, String size);
+  Future<void> putBackup(Map<String, dynamic> body);
+  Future<Map<String, dynamic>?> getBackup();
+}

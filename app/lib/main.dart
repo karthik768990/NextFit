@@ -1,0 +1,147 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'screens/common.dart';
+import 'screens/history.dart';
+import 'screens/home.dart';
+import 'screens/item.dart';
+import 'screens/settings.dart';
+import 'screens/setup.dart';
+import 'screens/wardrobe.dart';
+import 'screens/week.dart';
+import 'services/platform.dart';
+import 'services/ports.dart';
+import 'state/state.dart';
+
+/// Pressing a notification opens Home.
+final goHome = StreamController<void>.broadcast();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final problem = await attempt(() => AndroidPhone.init(onTap: (_) => goHome.add(null)));
+  if (problem != null) debugPrint('notifications: $problem'); // the app itself still works
+  final app = await App.open();
+  await app.core.firstStart();
+  runApp(ProviderScope(overrides: [
+    coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync),
+  ], child: const NextFit()));
+  unawaited(attempt(AndroidPhone.startBackground));
+}
+
+class NextFit extends ConsumerWidget {
+  const NextFit({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kv = ref.watch(settingsProvider).value;
+    return MaterialApp(
+        title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light), darkTheme: theme(Brightness.dark),
+        home: kv == null ? const Scaffold() : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
+  }
+}
+
+class Shell extends ConsumerStatefulWidget {
+  const Shell({super.key});
+  @override
+  ConsumerState<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
+  static const _share = MethodChannel('nextfit/share');
+  int tab = 0;
+  Timer? minute;
+  StreamSubscription<void>? taps;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    minute = Timer.periodic(const Duration(minutes: 1), (_) {
+      ref.invalidate(homeProvider); // Home switches at 7 PM while it is open
+      _sync(); // a finished picture shows up by itself
+    });
+    taps = goHome.stream.listen((_) {
+      if (!mounted) return;
+      Navigator.popUntil(context, (r) => r.isFirst);
+      setState(() => tab = 0);
+    });
+    _catchUp();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    minute?.cancel();
+    taps?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _catchUp();
+  }
+
+  Future<void> _catchUp() async {
+    ref.invalidate(homeProvider);
+    await _shared();
+    await attempt(ref.read(coreProvider).tick);
+    await _sync();
+  }
+
+  Future<void> _sync() async {
+    if (!mounted) return;
+    final core = ref.read(coreProvider), sync = ref.read(syncProvider);
+    try {
+      await (await sync())?.run();
+    } on Offline {
+      // Quiet: the app works without the server and tries again by itself.
+    } on ServerError catch (e) {
+      await core.db.write('serverProblem', e.message);
+    } on Exception catch (e) {
+      debugPrint('sync: $e');
+    }
+  }
+
+  /// A photo or screenshot that was shared from another app becomes a new item.
+  Future<void> _shared() async {
+    final String? path;
+    try {
+      path = await _share.invokeMethod<String>('take');
+    } on MissingPluginException {
+      return;
+    } on PlatformException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'The shared picture could not be read.')));
+      return;
+    }
+    if (path != null && mounted) unawaited(Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(photo: File(path!)))));
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+      appBar: AppBar(title: Text(const ['NextFit', 'This week', 'Wardrobe', 'History'][tab]), actions: [
+        IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+      ]),
+      body: const [HomeScreen(), WeekScreen(), WardrobeScreen(), HistoryScreen()][tab],
+      floatingActionButton: tab != 2 ? null : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Add clothes'), onPressed: _add),
+      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+        NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week), label: 'Week'),
+        NavigationDestination(icon: Icon(Icons.checkroom_outlined), selectedIcon: Icon(Icons.checkroom), label: 'Wardrobe'),
+        NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+      ]));
+
+  Future<void> _add() async {
+    final from = await showModalBottomSheet<ImageSource>(
+        context: context, showDragHandle: true,
+        builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(leading: const Icon(Icons.photo_camera_outlined), title: const Text('Take a photo'), subtitle: const Text('Lay it flat on a plain background'), onTap: () => Navigator.pop(c, ImageSource.camera)),
+              ListTile(leading: const Icon(Icons.photo_library_outlined), title: const Text('Choose photos'), subtitle: const Text('Also screenshots of a product page'), onTap: () => Navigator.pop(c, ImageSource.gallery)),
+              const ListTile(leading: Icon(Icons.share_outlined), title: Text('From another app'), subtitle: Text('Press Share there and choose NextFit')),
+            ])));
+    if (from != null && mounted) await addItems(context, from);
+  }
+}

@@ -1,0 +1,121 @@
+import 'dart:io';
+
+import 'package:drift/drift.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/db.dart';
+import '../engine/models.dart';
+import '../engine/rules.dart';
+import '../services/core.dart';
+import '../services/ports.dart';
+import '../services/sync.dart';
+
+/// The single place screens read from. Everything is worked out again when the database changes.
+final coreProvider = Provider<Core>((_) => throw UnimplementedError());
+final syncProvider = Provider<Future<Sync?> Function()>((_) => throw UnimplementedError());
+/// Where photos and pictures live on the phone.
+final filesProvider = Provider<Directory>((_) => throw UnimplementedError());
+final revision = StreamProvider<int>((ref) async* {
+  var n = 0;
+  yield n;
+  await for (final _ in ref.watch(coreProvider).db.tableUpdates()) {
+    yield ++n;
+  }
+});
+
+/// One day as the screens show it.
+class DayView {
+  const DayView(this.date, this.row, this.look, this.photos, this.ironing);
+  final DateTime date;
+  final OutfitRow row;
+  final Look look;
+
+  /// Item id to the picture on the phone, for when there is no render.
+  final Map<String, String> photos;
+  final IroningRow? ironing;
+}
+
+class HomeInfo {
+  const HomeInfo(this.date, this.day, this.alert, this.suggestion, this.planned, this.hasBody, this.problem);
+  final DateTime date;
+  final DayView? day;
+  final String? alert, problem;
+
+  /// An item the app would like to ask about.
+  final Item? suggestion;
+  final bool planned, hasBody;
+}
+
+Map<String, String> _photos(List<ItemRow> rows) => {for (final r in rows) r.id: r.cutoutPath ?? r.photoPath};
+
+Future<DayView?> _view(Core core, DateTime date) async {
+  final o = await core.outfitOn(dayKey(date)), rows = await core.db.select(core.db.items).get(), cats = await core.categories();
+  final look = o == null ? null : Core.lookOf(o, {for (final r in rows) r.id: Core.toItem(r, cats)});
+  if (o == null || look == null) return null;
+  final iron = await (core.db.select(core.db.ironingTasks)..where((t) => t.outfitDate.equals(o.date))).getSingleOrNull();
+  return DayView(date, o, look, _photos(rows), iron);
+}
+
+final homeProvider = FutureProvider<HomeInfo>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider), t = core.now();
+  final date = day(t).add(Duration(days: t.hour >= Core.evening ? 1 : 0)); // tomorrow from 7 PM on
+  final ask = (await core.taste()).suggestion(), items = await core.items();
+  return HomeInfo(date, await _view(core, date), await core.db.read('alert'), items.where((i) => i.id == ask).firstOrNull,
+      await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'));
+});
+
+final dayProvider = FutureProvider.family<DayView?, String>((ref, date) {
+  ref.watch(revision);
+  return _view(ref.watch(coreProvider), parseDay(date));
+});
+
+final weekProvider = FutureProvider<List<(DateTime, Genre, DayView?)>>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider), monday = core.weekToPlan(), anchor = await core.anchor();
+  return [
+    for (var i = 0; i < 6; i++)
+      if (monday.add(Duration(days: i)) case final d) (d, genreOf(d, anchor)!, await _view(core, d)),
+  ];
+});
+
+final wardrobeProvider = FutureProvider<(List<ItemRow>, Map<String, Category>)>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider);
+  final rows = await (core.db.select(core.db.items)..where((t) => t.removed.equals(false))).get();
+  return (rows..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())), await core.categories());
+});
+
+final historyProvider = FutureProvider<List<DayView>>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider), today = dayKey(core.now()), rows = await core.db.select(core.db.items).get(), cats = await core.categories();
+  final all = {for (final r in rows) r.id: Core.toItem(r, cats)}, photos = _photos(rows);
+  final past = await (core.db.select(core.db.outfits)..where((o) => o.date.isSmallerOrEqualValue(today) & o.status.isIn(['planned', 'worn', 'notWorn']))).get();
+  past.sort((a, b) => a.date != b.date ? b.date.compareTo(a.date) : b.id.compareTo(a.id));
+  return [
+    for (final o in past)
+      if (Core.lookOf(o, all) case final look?) DayView(parseDay(o.date), o, look, photos, null),
+  ];
+});
+
+final settingsProvider = FutureProvider<Map<String, String>>((ref) async {
+  ref.watch(revision);
+  final db = ref.watch(coreProvider).db;
+  return {for (final r in await db.select(db.kv).get()) r.key: r.value};
+});
+
+/// Runs one step and returns a message for the user when it did not work.
+Future<String?> attempt(Future<void> Function() step) async {
+  try {
+    await step();
+    return null;
+  } on Offline catch (e) {
+    return '$e Your clothes and plans on this phone still work.';
+  } on ServerError catch (e) {
+    return e.message;
+  } on FileSystemException catch (e) {
+    return 'The file could not be read: ${e.message}';
+  } on Exception catch (e) {
+    return '$e'.replaceFirst(RegExp(r'^(Format)?Exception: '), '');
+  }
+}

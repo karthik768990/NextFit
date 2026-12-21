@@ -1,0 +1,189 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nextfit/data/db.dart';
+import 'package:nextfit/main.dart';
+import 'package:nextfit/screens/common.dart';
+import 'package:nextfit/state/state.dart';
+
+import 'fakes.dart';
+
+/// SHOTS=folder saves a picture of every screen. PICS=folder holds pictures to use instead of blanks (item id or "me" as the name).
+final shots = Platform.environment['SHOTS'], pics = Platform.environment['PICS'];
+
+Future<void> fonts() async {
+  final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
+  for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
+    final l = FontLoader(family);
+    for (final f in files) {
+      l.addFont(File('$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
+    }
+    await l.load();
+  }
+}
+
+extension on WidgetTester {
+  /// The database works outside the test clock, so give it real time between frames.
+  Future<void> settle() async {
+    for (var i = 0; i < 12; i++) {
+      await runAsync(() => Future.delayed(const Duration(milliseconds: 25)));
+      await pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  Future<void> shot(String name) async {
+    if (shots == null) return;
+    await runAsync(() async {
+      for (final e in find.byType(Image).evaluate()) {
+        await precacheImage((e.widget as Image).image, e);
+      }
+    });
+    await pump();
+    final b = firstRenderObject<RenderRepaintBoundary>(find.byKey(const Key('shot')));
+    await runAsync(() async {
+      final i = await b.toImage(pixelRatio: 1.5), d = await i.toByteData(format: ui.ImageByteFormat.png);
+      File('$shots/$name.png').writeAsBytesSync(d!.buffer.asUint8List());
+    });
+  }
+
+  Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1}) async {
+    view
+      ..physicalSize = size * 3
+      ..devicePixelRatio = 3;
+    platformDispatcher.textScaleFactorTestValue = text;
+    addTearDown(view.reset);
+    addTearDown(platformDispatcher.clearTextScaleFactorTestValue);
+    final w = World(DateTime(2026, 12, 27, 1));
+    await runAsync(() async {
+      await w.wardrobe();
+      if (seen) await w.db.write('setupSeen', 'yes');
+      if (plan) {
+        await w.db.write('setupDone', 'yes');
+        await w.until(time);
+      }
+      if (pics != null) {
+        for (final r in await w.db.select(w.db.items).get()) {
+          final f = File('$pics/${r.id}.png');
+          if (f.existsSync()) await (w.db.update(w.db.items)..where((i) => i.id.equals(r.id))).write(ItemsCompanion(cutoutPath: Value(f.path)));
+        }
+      }
+      w.time = time;
+    });
+    await pumpWidget(RepaintBoundary(
+        key: const Key('shot'),
+        child: ProviderScope(overrides: [coreProvider.overrideWithValue(w.core), filesProvider.overrideWithValue(w.files), syncProvider.overrideWithValue(() async => null)], child: const NextFit())));
+    await settle();
+    return w;
+  }
+
+  Future<void> end(World w) async {
+    await pumpWidget(const SizedBox());
+    await pump(const Duration(seconds: 10));
+    await runAsync(w.close);
+  }
+
+  Future<void> tab(String name) async {
+    await tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(name)));
+    await settle();
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(fonts);
+
+  testWidgets('setup comes first and leads to the wardrobe', (t) async {
+    final w = await t.start(DateTime(2026, 12, 27, 1), seen: false, plan: false);
+    expect(find.text('Set up NextFit'), findsOneWidget);
+    await t.shot('1_setup');
+    await t.scrollUntilVisible(find.text('Continue to my wardrobe'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Continue to my wardrobe'));
+    await t.settle();
+    expect(find.text('Your week is not planned yet'), findsNothing, reason: 'Sunday 1 AM is still a day off');
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await t.end(w);
+  });
+
+  testWidgets('home, week, wardrobe and history', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8)); // Thursday, a classic day
+    expect(find.text('Today'), findsOneWidget);
+    expect(find.textContaining('Iron'), findsWidgets);
+    await t.shot('2_home_item_photos');
+    if (pics != null) {
+      await t.runAsync(() => (w.db.update(w.db.outfits)).write(OutfitsCompanion(renderPath: Value('$pics/me.png'), thumbPath: Value('$pics/me.png'), renderStatus: const Value('done'))));
+      await t.settle();
+      await t.shot('3_home_picture');
+    }
+    await t.tab('Week');
+    expect(find.textContaining('Monday · '), findsOneWidget);
+    await t.shot('4_week');
+    await t.tab('Wardrobe');
+    expect(find.text('Tops (8)'), findsOneWidget);
+    await t.shot('5_wardrobe');
+    await t.tap(find.text('shirt0'));
+    await t.settle();
+    expect(find.text('Edit item'), findsOneWidget);
+    await t.shot('6_item');
+    await t.pageBack();
+    await t.settle();
+    await t.tab('History');
+    expect(find.textContaining('28 Dec'), findsOneWidget);
+    await t.shot('7_history');
+    await t.end(w);
+  });
+
+  testWidgets('Done, Not this one and swapping from the screen', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    final before = await t.runAsync(() => w.core.outfitOn('2026-12-31'));
+    await t.scrollUntilVisible(find.text('Done'), 200);
+    await t.tap(find.text('Done'));
+    await t.settle();
+    expect(find.text('Ironing is done'), findsOneWidget);
+    await t.scrollUntilVisible(find.byIcon(Icons.swap_horiz).last, 200);
+    await t.tap(find.byIcon(Icons.swap_horiz).at(1));
+    await t.settle();
+    expect(find.textContaining('Instead of'), findsOneWidget);
+    await t.shot('8_swap');
+    await t.tapAt(const Offset(200, 60));
+    await t.settle();
+    await t.scrollUntilVisible(find.text('Not this one'), 200);
+    await t.tap(find.text('Not this one'));
+    await t.settle();
+    final after = await t.runAsync(() => w.core.outfitOn('2026-12-31'));
+    expect(after!.id, isNot(before!.id));
+    await t.end(w);
+  });
+
+  testWidgets('from 7 PM on Home shows tomorrow; Sunday is a day off', (t) async {
+    var w = await t.start(DateTime(2026, 12, 29, 19));
+    expect(find.text('Tomorrow'), findsOneWidget);
+    expect(find.textContaining('30 Dec'), findsOneWidget);
+    await t.end(w);
+    w = await t.start(DateTime(2027, 1, 2, 20));
+    expect(find.text('It is your day off'), findsOneWidget);
+    await t.shot('9_day_off');
+    await t.end(w);
+  });
+
+  testWidgets('settings on a narrow phone with large text', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3);
+    await t.tab('Week');
+    await t.tab('Wardrobe');
+    await t.tab('History');
+    await t.tap(find.byTooltip('Settings'));
+    await t.settle();
+    await t.scrollUntilVisible(find.text('Planning'), 200, scrollable: find.byType(Scrollable).first);
+    await t.shot('10_settings');
+    await t.scrollUntilVisible(find.textContaining('Reset what'), 200, scrollable: find.byType(Scrollable).first);
+    await t.shot('11_settings_end');
+    await t.end(w);
+  });
+
+  test('dates are written the same everywhere', () => expect(longDay(DateTime.utc(2026, 12, 28)), 'Monday, 28 Dec'));
+}

@@ -1,4 +1,39 @@
-# NextFit try-on pipeline
+# NextFit
+
+A personal Android app that plans an outfit for every day from Monday to Saturday, shows it on your own photo, and reminds you to iron. The pictures are drawn on your own GPU server; the phone plans and reminds without it.
+
+| Part | What it does |
+|---|---|
+| [app/](app/) | Flutter app: planning rules, learning, reminders, all screens. Works without the server |
+| [server/api/](server/api/) | FastAPI on 127.0.0.1:8765. Tailscale is the only way in, and every route needs the token |
+| [server/worker/](server/worker/) | Draws the pictures in batches; waits for the GPU or pauses other jobs for a limited time |
+| [server/pipeline/](server/pipeline/) | The try-on pipeline (below) |
+| [docs/implementation-plan.md](docs/implementation-plan.md) | Design and decisions |
+
+## Set up the server
+
+    bash server/deploy/setup.sh                      # starts both services, prints the phone's token once
+    sudo loginctl enable-linger $USER                # keeps them running after you log out
+    sudo tailscale serve --bg 127.0.0.1:8765         # HTTPS inside your own Tailscale network only
+    sudo bash server/deploy/install-gpu-pause.sh     # optional: may pause other GPU jobs for at most 60 minutes
+
+Private data (photos, database, key) is in `server/data/`, which git ignores. The body photo and backups are encrypted there; the key is next to them, so the encryption protects copies of the files, not a stolen account.
+
+## Build and test the app
+
+    export ANDROID_HOME=$PWD/.toolchain/android GRADLE_USER_HOME=$PWD/.toolchain/gradle PATH=$PWD/.toolchain/flutter/bin:$PATH
+    cd app && dart run build_runner build            # only after changing lib/data/db.dart
+    flutter test
+    flutter build apk --release --target-platform android-arm64
+
+`app/android/key.properties` and the `.jks` file sign the app. They are not in git. Without them a new build cannot update the installed app.
+
+    cd server
+    envs/api/.venv/bin/python -m pytest -q tests                      # API and worker, seconds
+    PYTHONPATH=. envs/vision/.venv/bin/python tests/test_picker.py    # choice among tries
+    envs/api/.venv/bin/python tests/end_to_end.py WORK_DIR            # real picture on the GPU
+
+# Try-on pipeline
 
 Takes one person photo and separate garment photos, and returns the person wearing the outfit.
 
@@ -54,7 +89,7 @@ An interrupted stage continues when you run the same command again. `render` acc
 
 | Helper | Licence |
 |---|---|
-| BiRefNet_HR | MIT |
+| BiRefNet_HR, BiRefNet_lite, FashionCLIP | MIT |
 | DINOv2-base, FBCNN | Apache-2.0 |
 | Stable Diffusion x4 upscaler | OpenRAIL++-M |
 
