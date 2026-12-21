@@ -22,6 +22,8 @@ class _NoPhone implements Phone {
   Future<void> wakeAt(DateTime time) async {}
   @override
   Future<void> syncSoon() async {}
+  @override
+  Future<void> showDays(Map<String, DayText> days, {required bool icon}) async {}
 }
 
 const _clothes = [

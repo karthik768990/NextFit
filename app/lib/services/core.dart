@@ -259,7 +259,7 @@ class Core {
       await db.delete(db.reserved).go();
       await db.write('lookOnce', null); // light or dark follows the new order
     });
-    if (await db.read('setupDone') == 'yes') await planWeek();
+    await db.read('setupDone') == 'yes' ? await planWeek() : await refresh();
   }
 
   Future<void> saveCategory(Category c) => db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion.insert(id: c.id, json: jsonEncode(c.toJson())));
@@ -325,9 +325,9 @@ class Core {
   /// Every message of the coming eight days, worked out from what is stored. Safe to call at any time.
   Future<List<Message>> messages() async {
     final t = now(), all = {for (final i in await items()) i.id: i}, out = <Message>[], q = await quiet();
-    final tasks = {for (final x in await db.select(db.ironingTasks).get()) x.outfitDate: x};
+    final tasks = {for (final x in await db.select(db.ironingTasks).get()) x.outfitDate: x}, first = await anchor();
     void add(Message m) {
-      if (m.at.isAfter(t)) out.add(m);
+      if (m.at.isAfter(t)) out.add(m.withLogo(variantFor(day(m.at), first)));
     }
 
     for (var i = -1; i < 8; i++) {
@@ -367,6 +367,25 @@ class Core {
     return out;
   }
 
+  /// The logo of the next two months, and the widget's text for as far as there are outfits.
+  Future<Map<String, DayText>> days() async {
+    final all = {for (final i in await items()) i.id: i}, first = await anchor(), today = day(now());
+    Future<(String, bool)> about(DateTime d) async {
+      final g = genreOf(d, first), o = g == null ? null : await outfitOn(dayKey(d)), look = o == null ? null : lookOf(o, all);
+      if (g == null) return ('Day off', true);
+      final name = g == Genre.classic ? 'Classic' : 'Casual';
+      return look == null ? (name, false) : ('$name: ${[look.layer, look.top, look.bottom, look.footwear].nonNulls.map((i) => i.name).join(', ')}', true);
+    }
+
+    final out = <String, DayText>{};
+    for (var i = -1; i < 60; i++) {
+      final d = today.add(Duration(days: i)), known = i < 14, now = known ? await about(d) : ('', false), next = known ? await about(d.add(const Duration(days: 1))) : ('', false);
+      final text = now.$1 == 'Day off' ? 'Day off' : now.$1.isEmpty ? 'Open NextFit to plan your week' : 'Today · ${now.$1}';
+      out[dayKey(d)] = DayText(variantFor(d, first), text, next.$2 ? 'Tomorrow · ${next.$1}' : text);
+    }
+    return out;
+  }
+
   DateTime nextPlanning() {
     final t = now();
     var d = DateTime(t.year, t.month, t.day, planHour);
@@ -381,6 +400,7 @@ class Core {
     await _updateIroning();
     await phone.schedule(await messages());
     await phone.wakeAt(nextPlanning());
+    await phone.showDays(await days(), icon: await db.read('iconFollowsDay') != 'no');
   }
 
   Future<void> changed() async {

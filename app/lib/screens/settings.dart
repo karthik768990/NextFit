@@ -34,6 +34,13 @@ class SettingsScreen extends ConsumerWidget {
                     if (await confirm(context, 'Change the order?', 'The days from today on get new outfits.', 'Change') && context.mounted) await act(context, () => core.startWith(s.first));
                   })),
           const Text('A week that starts with Classic is light, one that starts with Casual is dark. The sun and moon icon changes it until the week is over.'),
+          SwitchListTile(
+              contentPadding: EdgeInsets.zero, title: const Text('Change app icon with the day'), subtitle: const Text('Some phones move the icon, or take it off the home screen, when it changes.'),
+              value: kv['iconFollowsDay'] != 'no',
+              onChanged: (on) => act(context, () async {
+                    await core.db.write('iconFollowsDay', on ? null : 'no');
+                    await core.refresh();
+                  })),
           _DarkTarget(double.tryParse(kv['darkTarget'] ?? '') ?? 0.7),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Quiet hours'), subtitle: const Text('No ironing reminders'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [hour('quietFrom', 2), const Text('  to  '), hour('quietTo', 6)])),
           const SizedBox(height: 16),

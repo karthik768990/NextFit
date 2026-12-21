@@ -5,7 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nextfit_brand/nextfit_brand.dart';
 
+import 'brand/brand.dart';
+import 'engine/models.dart';
+import 'engine/rules.dart';
 import 'screens/cards.dart';
 import 'screens/common.dart';
 import 'screens/history.dart';
@@ -29,17 +33,21 @@ Future<void> main() async {
   final app = await App.open();
   await app.core.firstStart();
   final db = app.core.db, look = lookOf({for (final r in await db.select(db.kv).get()) r.key: r.value}, app.core.now());
+  final logo = variantFor(day(app.core.now()), await app.core.anchor());
+  await attempt(() => loadLogo(logo));
+  NextfitBrand.onHome(() => goHome.add(null));
   runApp(ProviderScope(overrides: [
     coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync),
-  ], child: NextFit(firstLook: look)));
+  ], child: NextFit(firstLook: look, firstLogo: logo)));
   unawaited(attempt(AndroidPhone.startBackground));
 }
 
 class NextFit extends ConsumerWidget {
-  const NextFit({super.key, this.firstLook = ThemeMode.light});
+  const NextFit({super.key, this.firstLook = ThemeMode.light, this.firstLogo});
 
   /// Known before the first frame, so that the app does not flash in the wrong one.
   final ThemeMode firstLook;
+  final BrandVariant? firstLogo;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kv = ref.watch(settingsProvider).value, mood = ref.watch(moodProvider).value;
@@ -47,6 +55,7 @@ class NextFit extends ConsumerWidget {
         title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light, mood), darkTheme: theme(Brightness.dark, mood),
         themeMode: ref.watch(lookProvider).value ?? firstLook,
         themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // teal melts into denim and back
+        builder: (_, child) => BrandIntro(first: firstLogo, child: child!),
         home: kv == null ? const Cloth(child: SizedBox()) : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
   }
 }
@@ -105,6 +114,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   Future<void> _catchUp() async {
     if (!mounted) return;
     ref.invalidate(homeProvider);
+    ref.invalidate(brandProvider); // the day or the time zone may be a different one by now
     ref.invalidate(missingProvider);
     await _shared();
     await attempt(ref.read(coreProvider).tick);
@@ -144,7 +154,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       mood: ref.watch(moodProvider).value,
       child: Scaffold(
           extendBody: true,
-          appBar: AppBar(title: Change(child: Text(const ['NextFit', 'This week', 'Wardrobe', 'History'][tab], key: ValueKey(tab))), actions: [
+          appBar: AppBar(title: Change(child: tab == 0 ? const BrandTitle() : Text(const ['', 'This week', 'Wardrobe', 'History'][tab], key: ValueKey(tab))), actions: [
             const ThemeButton(),
             IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
           ]),

@@ -12,7 +12,8 @@
     <application
         android:label="NextFit"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_classic"
+        android:roundIcon="@mipmap/ic_launcher_classic_round"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_cloud_copies"
         android:usesCleartextTraffic="false">
@@ -27,9 +28,10 @@
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme" />
+            <!-- INFO is not shown in launchers. Notifications open the app through it, so they still work after the icon has changed. -->
             <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -37,6 +39,28 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+        <!-- One launcher icon per kind of day. Exactly one is on; packages/nextfit_brand switches them. -->
+        <activity-alias android:name=".LauncherClassic" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true"
+            android:label="NextFit" android:icon="@mipmap/ic_launcher_classic" android:roundIcon="@mipmap/ic_launcher_classic_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherCasual" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false"
+            android:label="NextFit" android:icon="@mipmap/ic_launcher_casual" android:roundIcon="@mipmap/ic_launcher_casual_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".LauncherDayoff" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false"
+            android:label="NextFit" android:icon="@mipmap/ic_launcher_dayoff" android:roundIcon="@mipmap/ic_launcher_dayoff_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

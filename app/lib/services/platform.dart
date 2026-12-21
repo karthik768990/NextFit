@@ -2,14 +2,18 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart' hide Message;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:nextfit_brand/nextfit_brand.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:workmanager/workmanager.dart';
 
+import '../brand/brand.dart';
 import '../data/db.dart';
+import '../engine/rules.dart';
 import 'core.dart';
 import 'http_server.dart';
 import 'ports.dart';
@@ -46,14 +50,15 @@ class AndroidPhone implements Phone {
   static final notifications = FlutterLocalNotificationsPlugin();
 
   static Future<void> init({void Function(NotificationResponse)? onTap}) => notifications.initialize(
-      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
+      settings: const InitializationSettings(android: AndroidInitializationSettings('ic_stat_classic')),
       onDidReceiveNotificationResponse: onTap, onDidReceiveBackgroundNotificationResponse: onButton);
 
   static NotificationDetails details(Message m) => NotificationDetails(
       android: m.ironing == null
-          ? const AndroidNotificationDetails('outfit', 'Tomorrow\'s outfit', channelDescription: 'Every evening at 7', importance: Importance.high, priority: Priority.high, styleInformation: BigTextStyleInformation(''))
+          ? AndroidNotificationDetails('outfit', 'Tomorrow\'s outfit', channelDescription: 'Every evening at 7', importance: Importance.high, priority: Priority.high,
+              icon: m.logo.notificationIcon, color: m.logo.line, styleInformation: const BigTextStyleInformation(''))
           : AndroidNotificationDetails('ironing', 'Ironing reminders', channelDescription: 'Every hour until it is done', importance: Importance.high, priority: Priority.high,
-              timeoutAfter: m.gone?.inMilliseconds,
+              icon: m.logo.notificationIcon, color: m.logo.line, timeoutAfter: m.gone?.inMilliseconds,
               actions: const [AndroidNotificationAction(_done, 'Done', cancelNotification: true), AndroidNotificationAction(_later, 'Remind later', cancelNotification: true)]));
 
   @override
@@ -75,9 +80,9 @@ class AndroidPhone implements Phone {
   }
 
   /// "Test alarms" in Setup: a real reminder with its buttons, one minute from now.
-  static Future<void> test(DateTime at) => notifications.zonedSchedule(
+  static Future<void> test(DateTime at, BrandVariant logo) => notifications.zonedSchedule(
       id: 2, title: 'Ironing', body: 'This is a test reminder. Press Done.', payload: 'iron:test', scheduledDate: tz.TZDateTime.from(at, tz.UTC),
-      notificationDetails: details(Message(2, at, '', '', ironing: 'test')), androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle);
+      notificationDetails: details(Message(2, at, '', '', ironing: 'test', logo: logo)), androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle);
 
   @override
   Future<void> wakeAt(DateTime time) => AndroidAlarmManager.oneShotAt(time, _alarmId, onAlarm, exact: true, wakeup: true, allowWhileIdle: true, rescheduleOnReboot: true);
@@ -86,6 +91,15 @@ class AndroidPhone implements Phone {
   Future<void> syncSoon() => Workmanager().registerOneOffTask('sync', 'sync',
       constraints: Constraints(networkType: NetworkType.connected), existingWorkPolicy: ExistingWorkPolicy.replace,
       backoffPolicy: BackoffPolicy.linear, backoffPolicyDelay: const Duration(minutes: 5));
+
+  @override
+  Future<void> showDays(Map<String, DayText> days, {required bool icon}) async {
+    try {
+      await NextfitBrand.show(icon: icon, days: {for (final e in days.entries) e.key: (e.value.logo.name, e.value.day, e.value.evening)});
+    } on PlatformException catch (e) {
+      debugPrint('icon and widget: $e'); // looks only: reminders and plans go on
+    }
+  }
 
   static Future<void> startBackground() async {
     await AndroidAlarmManager.initialize();

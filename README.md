@@ -26,12 +26,24 @@ Private data (photos, database, key) is in `server/data/`, which git ignores. Th
     flutter test
     flutter build apk --release --target-platform android-arm64
 
+    cd android && ./gradlew :app:testDebugUnitTest   # launcher icon, alarms and widget with real Android code, no phone needed
+
+What only a real phone can show is in [app/TESTING.md](app/TESTING.md).
+
 `app/android/key.properties` and the `.jks` file sign the app. They are not in git. Without them a new build cannot update the installed app.
 
     cd server
     envs/api/.venv/bin/python -m pytest -q tests                      # API and worker, seconds
     PYTHONPATH=. envs/vision/.venv/bin/python tests/test_picker.py    # choice among tries
     envs/api/.venv/bin/python tests/end_to_end.py WORK_DIR            # real picture on the GPU
+
+## The logo of the day
+
+Classic, casual or day off: the launcher icon, the widget, notifications, the start screen and the header on Home follow **today**. They change at midnight, also when Home already shows tomorrow (from 7 PM).
+
+- **Design:** `branding/kit/svg/` is the only source. After a change run `branding/build_assets.py`; it makes every file, checks the icons against Google's renderer and copies them into the app. Set it up once with `cd branding && uv venv --python 3.12 .venv && VIRTUAL_ENV=.venv uv pip install -r requirements.txt`.
+- **On the phone:** the app works out the next 60 days and hands them to `app/packages/nextfit_brand`. That part sets its own alarm for midnight and 7 PM, and sets it again after a restart, an update or a change of clock or time zone.
+- **What Android does when the icon changes:** the app has one launcher entry per logo, and switches one on and the others off. Some launchers blink, sort the icon to another place, or drop it from the home screen (it stays in the app list). NextFit also leaves the list of recent apps at that moment. So it never changes while the app is open, or while the camera or photo picker is open on top of it. **Settings → Change app icon with the day** turns it off; the icon then stays classic.
 
 # Try-on pipeline
 

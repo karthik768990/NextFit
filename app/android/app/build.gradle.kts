@@ -25,7 +25,7 @@ android {
         applicationId = "dev.nextfit.nextfit"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 26 // launcher icons in layers, and one launcher icon per kind of day
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -44,6 +44,15 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "4g"
+            it.systemProperty("user.home", rootProject.file("../../.toolchain/robolectric").path) // Robolectric keeps its downloads there
+            it.systemProperty("shots", System.getenv("SHOTS") ?: "")
+        }
+    }
+
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (keyFile.exists()) "release" else "debug")
@@ -52,6 +61,8 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.18") // real Android code on the computer, for icon, alarms and widget
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     implementation("androidx.core:core-ktx:1.16.0")
 }

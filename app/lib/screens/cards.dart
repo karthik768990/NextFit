@@ -210,7 +210,7 @@ class _AlarmCardState extends State<AlarmCard> with WidgetsBindingObserver {
             Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton.tonal(
-                    onPressed: () => act(context, () => AndroidPhone.test(DateTime.now().add(const Duration(minutes: 1))), done: 'A test reminder comes in one minute.'),
+                    onPressed: () => act(context, () async => AndroidPhone.test(DateTime.now().add(const Duration(minutes: 1)), await ProviderScope.containerOf(context).read(brandProvider.future)), done: 'A test reminder comes in one minute.'),
                     child: const Text('Test alarms'))),
           ])));
 }

@@ -3,9 +3,11 @@ library;
 
 import 'dart:typed_data';
 
+import '../engine/rules.dart';
+
 /// One message on the phone, now or later. [ironing] adds the Done and Remind later buttons.
 class Message {
-  const Message(this.id, this.at, this.title, this.body, {this.ironing, this.gone});
+  const Message(this.id, this.at, this.title, this.body, {this.ironing, this.gone, this.logo = BrandVariant.classic});
   final int id;
   final DateTime at;
   final String title, body;
@@ -15,6 +17,17 @@ class Message {
 
   /// When it disappears by itself, so that hourly reminders never pile up.
   final Duration? gone;
+
+  /// The logo of the day on which it is shown.
+  final BrandVariant logo;
+  Message withLogo(BrandVariant v) => Message(id, at, title, body, ironing: ironing, gone: gone, logo: v);
+}
+
+/// What the widget says until 7 PM, and after that.
+class DayText {
+  const DayText(this.logo, this.day, this.evening);
+  final BrandVariant logo;
+  final String day, evening;
 }
 
 abstract class Phone {
@@ -26,6 +39,9 @@ abstract class Phone {
 
   /// Runs a sync as soon as there is a connection, and again until it is finished.
   Future<void> syncSoon();
+
+  /// Hands over the coming days. Android changes the widget and, with [icon], the launcher icon by itself from then on.
+  Future<void> showDays(Map<String, DayText> days, {required bool icon});
 }
 
 class ServerError implements Exception {

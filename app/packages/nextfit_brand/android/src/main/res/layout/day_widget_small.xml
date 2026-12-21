@@ -1,0 +1,8 @@
+<!-- One row high: only the mark, next to the text. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingHorizontal="12dp" android:background="@drawable/brand_card_classic">
+    <ImageView android:id="@+id/logo" android:layout_width="40dp" android:layout_height="40dp" android:src="@drawable/brand_mark_classic" android:contentDescription="NextFit" />
+    <TextView android:id="@+id/line" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="10dp"
+        android:maxLines="3" android:ellipsize="end" android:textSize="12sp" android:textColor="@color/brand_line_classic" android:text="@string/widget_empty" />
+</LinearLayout>

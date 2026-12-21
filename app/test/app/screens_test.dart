@@ -5,8 +5,10 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nextfit/brand/brand.dart';
 import 'package:nextfit/data/db.dart';
 import 'package:nextfit/engine/models.dart';
 import 'package:nextfit/engine/rules.dart';
@@ -286,6 +288,22 @@ void main() {
         await t.shot('look_${name}_$look');
         await t.end(w);
       }
+    }
+  });
+
+  testWidgets('start screen and Home with each logo', (t) async {
+    for (final (v, time) in [(BrandVariant.classic, DateTime(2026, 12, 31, 8)), (BrandVariant.casual, DateTime(2026, 12, 30, 8)), (BrandVariant.dayoff, DateTime(2027, 1, 3, 12))]) {
+      final w = await t.start(time, look: 'light');
+      final logo = find.descendant(of: find.byType(BrandTitle), matching: find.byType(SvgPicture)).first;
+      expect((t.widget<SvgPicture>(logo).bytesLoader as SvgAssetLoader).assetName, v.mark);
+      await t.shot('brand_home_${v.name}');
+      await t.end(w);
+      await t.pumpWidget(RepaintBoundary(
+          key: const Key('shot'), child: ProviderScope(overrides: [brandProvider.overrideWith((_) => v)], child: const MaterialApp(debugShowCheckedModeBanner: false, home: BrandIntro(child: SizedBox())))));
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 100)));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.shot('brand_start_${v.name}');
+      await t.pumpWidget(const SizedBox());
     }
   });
 

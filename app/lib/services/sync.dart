@@ -197,7 +197,7 @@ class Sync {
   }
 
   // ------------------------------------------------------------ backup
-  static const _settings = ['anchorMonday', 'darkTarget', 'quietFrom', 'quietTo', 'setupDone', 'setupSeen', 'bodyUploaded', 'lookOnce'];
+  static const _settings = ['anchorMonday', 'darkTarget', 'quietFrom', 'quietTo', 'setupDone', 'setupSeen', 'bodyUploaded', 'lookOnce', 'iconFollowsDay'];
 
   Future<Map<String, dynamic>> backup() async => {
         'version': 1,

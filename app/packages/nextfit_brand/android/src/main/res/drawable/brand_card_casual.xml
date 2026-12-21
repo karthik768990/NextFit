@@ -1,0 +1,5 @@
+<!-- Made by branding/build_assets.py from branding/kit/svg. Do not edit. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="@color/brand_bg_casual" />
+    <corners android:radius="24dp" />
+</shape>

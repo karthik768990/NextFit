@@ -8,6 +8,12 @@ Genre? genreOf(DateTime date, DateTime anchorMonday) {
   return even ? Genre.classic : Genre.casual;
 }
 
+/// The logo of a day. It changes at midnight, also while Home already shows tomorrow.
+enum BrandVariant { classic, casual, dayoff }
+
+BrandVariant variantFor(DateTime date, DateTime anchorMonday) =>
+    switch (genreOf(date, anchorMonday)) { Genre.classic => BrandVariant.classic, Genre.casual => BrandVariant.casual, null => BrandVariant.dayoff };
+
 bool tonesFit(Tone pants, Tone shoes) => pants == Tone.medium || shoes == Tone.medium || pants != shoes;
 
 /// Why a look breaks a hard rule, or null when it is fine. Hard rules are never relaxed.

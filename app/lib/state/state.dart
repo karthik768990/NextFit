@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart';
@@ -59,6 +60,15 @@ Future<DayView?> _view(Core core, DateTime date) async {
 
 /// The day Home shows: tomorrow from 7 PM on.
 DateTime homeDate(DateTime t) => day(t).add(Duration(days: t.hour >= Core.evening ? 1 : 0));
+
+/// The logo of today. Worked out again at midnight, when the app comes back to the screen, and when the settings change.
+final brandProvider = FutureProvider<BrandVariant>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider), t = core.now();
+  final midnight = Timer(DateTime(t.year, t.month, t.day + 1).difference(t), ref.invalidateSelf);
+  ref.onDispose(midnight.cancel);
+  return variantFor(day(t), await core.anchor());
+});
 
 final homeProvider = FutureProvider<HomeInfo>((ref) async {
   ref.watch(revision);

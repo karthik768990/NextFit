@@ -20,6 +20,13 @@ class FakePhone implements Phone {
   Future<void> wakeAt(DateTime t) async => wake = t;
   @override
   Future<void> syncSoon() async => syncs++;
+  Map<String, DayText> days = {};
+  bool icon = false;
+  @override
+  Future<void> showDays(Map<String, DayText> days, {required bool icon}) async {
+    this.days = days;
+    this.icon = icon;
+  }
 }
 
 class FakeServer implements Server {

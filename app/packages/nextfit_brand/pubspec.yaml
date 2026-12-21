@@ -1,0 +1,18 @@
+name: nextfit_brand
+description: The launcher icon and the home-screen widget of NextFit, which change with the day.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: dev.nextfit.brand
+        pluginClass: BrandPlugin

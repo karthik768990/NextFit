@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_name">Outfit of the day</string>
+    <string name="widget_about">What to wear today, and tomorrow\'s outfit from 7 PM on</string>
+    <string name="widget_empty">Open NextFit to plan your week</string>
+</resources>
