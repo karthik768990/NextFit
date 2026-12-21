@@ -26,10 +26,10 @@ class _NoPhone implements Phone {
 
 const _clothes = [
   ('shirt0', 'White shirt', 'shirt', Tone.light), ('shirt1', 'Blue shirt', 'shirt', Tone.medium), ('shirt2', 'Light blue checked shirt', 'shirt', Tone.light), ('shirt3', 'Red checked shirt', 'shirt', Tone.dark),
-  ('tee0', 'White t-shirt', 'tshirt', Tone.light), ('tee1', 'Charcoal t-shirt', 'tshirt', Tone.dark), ('tee2', 'T-shirt three', 'tshirt', Tone.dark), ('tee3', 'T-shirt four', 'tshirt', Tone.dark),
-  ('jean0', 'Jeans one', 'jeans', Tone.dark), ('jean1', 'Jeans two', 'jeans', Tone.medium), ('jean2', 'Jeans three', 'jeans', Tone.light), ('jean3', 'Dark blue jeans', 'jeans', Tone.dark),
-  ('chino0', 'Trousers one', 'cotton_pants', Tone.dark), ('chino1', 'Trousers two', 'cotton_pants', Tone.medium), ('chino2', 'Olive trousers', 'cotton_pants', Tone.medium), ('chino3', 'Trousers four', 'cotton_pants', Tone.dark),
-  ('white', 'White sneakers', 'sneaker', Tone.light), ('black', 'Dark sneakers', 'sneaker', Tone.dark), ('slipper', 'Leather slippers', 'slipper', Tone.dark),
+  ('tee0', 'White t-shirt', 'tshirt', Tone.light), ('tee1', 'Charcoal t-shirt', 'tshirt', Tone.dark), ('tee2', 'Printed t-shirt', 'tshirt', Tone.dark), ('tee3', 'White hoodie', 'hoodie', Tone.light),
+  ('jean0', 'Black jeans', 'jeans', Tone.dark), ('jean1', 'Olive cargos', 'cargo', Tone.medium), ('jean2', 'Light blue jeans', 'jeans', Tone.light), ('jean3', 'Dark blue jeans', 'jeans', Tone.dark),
+  ('chino0', 'Navy trousers', 'cotton_pants', Tone.dark), ('chino1', 'Charcoal trousers', 'cotton_pants', Tone.dark), ('chino2', 'Tan trousers', 'cotton_pants', Tone.medium), ('chino3', 'Beige trousers', 'cotton_pants', Tone.light),
+  ('white', 'White sneakers', 'sneaker', Tone.light), ('black', 'Black sneakers', 'sneaker', Tone.dark), ('slipper', 'Leather slippers', 'slipper', Tone.dark),
 ];
 
 late DateTime _now;

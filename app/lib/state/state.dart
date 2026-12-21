@@ -65,6 +65,13 @@ final homeProvider = FutureProvider<HomeInfo>((ref) async {
       await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'));
 });
 
+/// The kind of day that Home shows. It sets the colour of the whole app; null is the day off.
+final moodProvider = FutureProvider<Genre?>((ref) async {
+  ref.watch(revision);
+  final core = ref.watch(coreProvider), date = (await ref.watch(homeProvider.future)).date;
+  return genreOf(date, await core.anchor());
+});
+
 final dayProvider = FutureProvider.family<DayView?, String>((ref, date) {
   ref.watch(revision);
   return _view(ref.watch(coreProvider), parseDay(date));

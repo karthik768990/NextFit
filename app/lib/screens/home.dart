@@ -21,10 +21,14 @@ class HomeScreen extends ConsumerWidget {
     final tomorrow = day(core.now()) != h.date, d = h.day;
     return RefreshIndicator(
         onRefresh: () => act(context, () async => (await ref.read(syncProvider)())?.run()),
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          Text(tomorrow ? 'Tomorrow' : 'Today', style: t.textTheme.headlineMedium),
-          Text([longDay(h.date), if (d != null) genreName(byName(Genre.values, d.row.genre, Genre.casual))].join(' · '), style: t.textTheme.bodyLarge),
-          const SizedBox(height: 16),
+        child: ListView(padding: tabPadding, children: [
+          Appear(0, child: Change(child: Align(key: ValueKey(tomorrow), alignment: Alignment.centerLeft, child: Text(tomorrow ? 'Tomorrow' : 'Today', style: t.textTheme.displaySmall)))),
+          const SizedBox(height: 6),
+          Appear(1, child: Wrap(spacing: 16, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text(longDay(h.date), style: t.textTheme.bodyLarge),
+            if (d != null) Swatch(byName(Genre.values, d.row.genre, Genre.casual), genreName(byName(Genre.values, d.row.genre, Genre.casual))),
+          ])),
+          const SizedBox(height: 18),
           if (h.alert != null) ...[
             Notice(h.alert!, icon: Icons.warning_amber, error: true, actions: [TextButton(onPressed: () => _plan(context, ref), child: const Text('Plan again'))]),
             const SizedBox(height: 12),
@@ -41,7 +45,7 @@ class HomeScreen extends ConsumerWidget {
             const SizedBox(height: 12),
           ],
           if (d != null)
-            DayBody(d)
+            Appear(2, child: DayBody(d))
           else if (h.date.weekday == DateTime.sunday)
             const _Empty(Icons.weekend_outlined, 'It is your day off', 'The next outfit shows up here on Sunday evening.')
           else ...[
@@ -68,7 +72,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
       child: Column(children: [
-        Icon(icon, size: 56, color: Theme.of(context).colorScheme.outline), const SizedBox(height: 16),
+        Appear(1, child: CircleAvatar(radius: 52, backgroundColor: Theme.of(context).colorScheme.primaryContainer, child: Icon(icon, size: 48, color: Theme.of(context).colorScheme.onPrimaryContainer))), const SizedBox(height: 20),
         Text(title, style: Theme.of(context).textTheme.titleLarge, textAlign: TextAlign.center), const SizedBox(height: 8), Text(text, textAlign: TextAlign.center),
       ]));
 }

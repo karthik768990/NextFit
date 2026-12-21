@@ -19,10 +19,10 @@ final shots = Platform.environment['SHOTS'], pics = Platform.environment['PICS']
 
 Future<void> fonts() async {
   final dir = '${Platform.environment['FLUTTER_ROOT']}/bin/cache/artifacts/material_fonts';
-  for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf'])]) {
+  for (final (family, files) in [('Roboto', ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf']), ('MaterialIcons', ['MaterialIcons-Regular.otf']), ('Outfit', ['Outfit.ttf'])]) {
     final l = FontLoader(family);
     for (final f in files) {
-      l.addFont(File('$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
+      l.addFont(File(family == 'Outfit' ? 'assets/fonts/$f' : '$dir/$f').readAsBytes().then((b) => ByteData.sublistView(b)));
     }
     await l.load();
   }
@@ -121,7 +121,7 @@ void main() {
       await t.shot('3_home_picture');
     }
     await t.tab('Week');
-    expect(find.textContaining('Monday · '), findsOneWidget);
+    expect(find.text('Monday'), findsOneWidget);
     await t.shot('4_week');
     await t.tab('Wardrobe');
     expect(find.text('Tops (8)'), findsOneWidget);
@@ -173,6 +173,10 @@ void main() {
 
   testWidgets('settings on a narrow phone with large text', (t) async {
     final w = await t.start(DateTime(2026, 12, 31, 8), size: const Size(340, 680), text: 1.3);
+    t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+    await t.pump(const Duration(seconds: 2));
+    await t.shot('12_dark_narrow_home');
     await t.tab('Week');
     await t.tab('Wardrobe');
     await t.tab('History');
@@ -182,6 +186,32 @@ void main() {
     await t.shot('10_settings');
     await t.scrollUntilVisible(find.textContaining('Reset what'), 200, scrollable: find.byType(Scrollable).first);
     await t.shot('11_settings_end');
+    await t.end(w);
+  });
+
+  testWidgets('clothes land one after the other, and nothing moves when animations are off', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    await t.tab('Home');
+    await t.tap(find.text('Week'));
+    double seen(String day) => t.widget<FadeTransition>(find.ancestor(of: find.text(day), matching: find.byType(FadeTransition)).first).opacity.value;
+    await t.pump();
+    await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
+    await t.pump(const Duration(milliseconds: 16));
+    final shares = <double>[];
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 60));
+      if (i == 3) {
+        expect(seen('Monday'), greaterThan(seen('Wednesday')));
+      }
+      shares.add(seen('Wednesday'));
+    }
+    expect(shares.last, 1);
+    expect(shares, [...shares]..sort());
+    t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await t.tab('Home');
+    await t.tab('Week');
+    expect(t.hasRunningAnimations, false);
     await t.end(w);
   });
 

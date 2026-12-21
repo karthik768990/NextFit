@@ -92,8 +92,8 @@ class Sync {
   }
 
   /// Used by the "add item" screen: what the server sees in this photo, and the cut-out picture.
-  Future<(Map<String, dynamic>, String)> look(String id, File photo) async {
-    final answer = await server.ingest(id, await photo.readAsBytes(), p.basename(photo.path), null);
+  Future<(Map<String, dynamic>, String)> look(String id, File photo, [String? slot]) async {
+    final answer = await server.ingest(id, await photo.readAsBytes(), p.basename(photo.path), slot);
     return (answer, await _save('cutouts', '$id.webp', await server.itemImage(id, 'cutout')));
   }
 

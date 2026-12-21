@@ -1,10 +1,14 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/models.dart';
 import '../state/state.dart';
+import 'style.dart';
+
+export 'style.dart';
 
 const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -12,24 +16,33 @@ String longDay(DateTime d) => '${dayNames[d.weekday - 1]}, ${d.day} ${_months[d.
 String genreName(Genre g) => g == Genre.classic ? 'Classic' : 'Casual';
 String toneName(Tone t) => const {Tone.light: 'Light', Tone.medium: 'Medium', Tone.dark: 'Dark'}[t]!;
 
-ThemeData theme(Brightness b) {
-  final c = ColorScheme.fromSeed(seedColor: const Color(0xFF24476B), brightness: b);
-  return ThemeData(
-      colorScheme: c, useMaterial3: true,
-      cardTheme: CardThemeData(elevation: 0, color: c.surfaceContainerLow, margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-      inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()));
+const listPadding = EdgeInsets.fromLTRB(16, 8, 16, 32);
+
+/// The bar at the bottom floats over the lists of the four main screens.
+const tabPadding = EdgeInsets.fromLTRB(16, 8, 16, 128);
+
+/// A screen on cloth, with the colour of the day.
+class ClothScaffold extends ConsumerWidget {
+  const ClothScaffold({super.key, this.appBar, required this.body, this.moving = false});
+  final PreferredSizeWidget? appBar;
+  final Widget body;
+  final bool moving;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Cloth(
+      mood: ref.watch(moodProvider).value, moving: moving, child: Scaffold(appBar: appBar, body: SoftTop(child: Entrance(child: body))));
 }
 
 /// A picture from the phone's storage, with a calm stand-in when it is missing.
 class Photo extends StatelessWidget {
-  const Photo(this.path, {super.key, this.fit = BoxFit.contain, this.label});
+  const Photo(this.path, {super.key, this.fit = BoxFit.contain, this.label, this.at = Alignment.center});
+  final Alignment at;
   final String? path, label;
   final BoxFit fit;
   @override
   Widget build(BuildContext context) {
     final none = Center(child: Icon(Icons.checkroom, size: 32, color: Theme.of(context).colorScheme.outline));
-    if (kIsWeb && path != null) return Image.network(path!, fit: fit, semanticLabel: label, errorBuilder: (_, _, _) => none); // only the browser preview
-    return path == null ? none : Image.file(File(path!), fit: fit, semanticLabel: label, gaplessPlayback: true, errorBuilder: (_, _, _) => none);
+    if (kIsWeb && path != null) return Image.network(path!, fit: fit, alignment: at, semanticLabel: label, errorBuilder: (_, _, _) => none); // only the browser preview
+    return path == null ? none : Image.file(File(path!), fit: fit, alignment: at, semanticLabel: label, gaplessPlayback: true, errorBuilder: (_, _, _) => none);
   }
 }
 

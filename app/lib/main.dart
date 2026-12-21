@@ -37,10 +37,11 @@ class NextFit extends ConsumerWidget {
   const NextFit({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final kv = ref.watch(settingsProvider).value;
+    final kv = ref.watch(settingsProvider).value, mood = ref.watch(moodProvider).value;
     return MaterialApp(
-        title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light), darkTheme: theme(Brightness.dark),
-        home: kv == null ? const Scaffold() : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
+        title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light, mood), darkTheme: theme(Brightness.dark, mood),
+        themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // wine melts into denim and back
+        home: kv == null ? const Cloth(child: SizedBox()) : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
   }
 }
 
@@ -69,7 +70,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       Navigator.popUntil(context, (r) => r.isFirst);
       setState(() => tab = 0);
     });
-    _catchUp();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _catchUp());
   }
 
   @override
@@ -86,6 +87,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   Future<void> _catchUp() async {
+    if (!mounted) return;
     ref.invalidate(homeProvider);
     await _shared();
     await attempt(ref.read(coreProvider).tick);
@@ -121,18 +123,37 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-      appBar: AppBar(title: Text(const ['NextFit', 'This week', 'Wardrobe', 'History'][tab]), actions: [
-        IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
-      ]),
-      body: const [HomeScreen(), WeekScreen(), WardrobeScreen(), HistoryScreen()][tab],
-      floatingActionButton: tab != 2 ? null : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Add clothes'), onPressed: _add),
-      bottomNavigationBar: NavigationBar(selectedIndex: tab, onDestinationSelected: (i) => setState(() => tab = i), destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-        NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week), label: 'Week'),
-        NavigationDestination(icon: Icon(Icons.checkroom_outlined), selectedIcon: Icon(Icons.checkroom), label: 'Wardrobe'),
-        NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-      ]));
+  Widget build(BuildContext context) => Cloth(
+      mood: ref.watch(moodProvider).value,
+      child: Scaffold(
+          extendBody: true,
+          appBar: AppBar(title: Change(child: Text(const ['NextFit', 'This week', 'Wardrobe', 'History'][tab], key: ValueKey(tab))), actions: [
+            IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
+          ]),
+          body: SoftTop(child: Change(child: Entrance(key: ValueKey(tab), child: const [HomeScreen(), WeekScreen(), WardrobeScreen(), HistoryScreen()][tab]))),
+          floatingActionButton: tab != 2 ? null : FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Add clothes'), onPressed: _add),
+          bottomNavigationBar: _bar(Theme.of(context).colorScheme)));
+
+  Widget _bar(ColorScheme c) => SafeArea(
+      minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: DecoratedBox(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(30), boxShadow: [BoxShadow(color: c.shadow.withValues(alpha: 0.16), blurRadius: 24, offset: const Offset(0, 8))]),
+          child: ClipRRect(
+              borderRadius: BorderRadius.circular(30),
+              child: MediaQuery.removePadding(
+                  context: context, removeBottom: true,
+                  child: NavigationBar(
+                      height: 68, backgroundColor: c.surfaceContainerLowest, selectedIndex: tab, animationDuration: const Duration(milliseconds: 450),
+                      onDestinationSelected: (i) {
+                        HapticFeedback.selectionClick();
+                        setState(() => tab = i);
+                      },
+                      destinations: const [
+                        NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+                        NavigationDestination(icon: Icon(Icons.calendar_view_week_outlined), selectedIcon: Icon(Icons.calendar_view_week), label: 'Week'),
+                        NavigationDestination(icon: Icon(Icons.checkroom_outlined), selectedIcon: Icon(Icons.checkroom), label: 'Wardrobe'),
+                        NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+                      ])))));
 
   Future<void> _add() async {
     final from = await showModalBottomSheet<ImageSource>(

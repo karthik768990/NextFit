@@ -30,6 +30,15 @@ void main() {
     final photo = File('$photos/t02.png').copySync('${w.files.path}/shirt.png');
     final (answer, cutout) = await sync.look('shirt-real', photo);
     expect(answer['detected']['type'], 'shirt');
+    if (File('$photos/b11.jpg').existsSync()) {
+      // Someone wearing jeans and a shirt: the kind decides what is cut out.
+      final worn = File('$photos/b11.jpg');
+      final (asTop, _) = await sync.look('worn-item', worn, 'top');
+      final (asPants, _) = await sync.look('worn-item', worn, 'bottom');
+      expect(asTop['detected']['colour_name'], isNot(asPants['detected']['colour_name']));
+      expect(asPants['description'], contains('jeans'));
+      await server.deleteItem('worn-item');
+    }
     expect(File(cutout).lengthSync(), greaterThan(1000));
     await w.core.saveItem(ItemsCompanion.insert(id: 'shirt-real', categoryId: 'shirt', name: 'Real shirt', photoPath: photo.path, tone: 'light', toneOverridden: const Value(true),
         description: Value(answer['description']), canLayer: const Value(true), upload: const Value(Upload.details)));

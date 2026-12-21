@@ -12,7 +12,7 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kv = ref.watch(settingsProvider).value, cats = ref.watch(wardrobeProvider).value?.$2.values.toList(), core = ref.read(coreProvider), t = Theme.of(context).textTheme;
-    if (kv == null || cats == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (kv == null || cats == null) return const ClothScaffold(body: Center(child: CircularProgressIndicator()));
     final start = genreOf(core.weekToPlan(), parseDay(kv['anchorMonday']!))!;
     final saved = DateTime.tryParse(kv['lastBackup'] ?? '');
     Widget hour(String key, int fallback) => DropdownButton<int>(
@@ -21,7 +21,7 @@ class SettingsScreen extends ConsumerWidget {
               await core.db.write(key, '$h');
               await core.refresh();
             }));
-    return Scaffold(
+    return ClothScaffold(
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 24),
@@ -34,7 +34,7 @@ class SettingsScreen extends ConsumerWidget {
                     if (await confirm(context, 'Change the order?', 'The days from today on get new outfits.', 'Change') && context.mounted) await act(context, () => core.startWith(s.first));
                   })),
           _DarkTarget(double.tryParse(kv['darkTarget'] ?? '') ?? 0.7),
-          ListTile(contentPadding: EdgeInsets.zero, title: const Text('No ironing reminders'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [hour('quietFrom', 2), const Text('  to  '), hour('quietTo', 6)])),
+          ListTile(contentPadding: EdgeInsets.zero, title: const Text('Quiet hours'), subtitle: const Text('No ironing reminders'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [hour('quietFrom', 2), const Text('  to  '), hour('quietTo', 6)])),
           const SizedBox(height: 16),
           Text('Pants and shoes per kind of day', style: t.titleMedium),
           for (final c in cats.where((c) => c.slot == Slot.bottom || c.slot == Slot.footwear))
@@ -42,8 +42,9 @@ class SettingsScreen extends ConsumerWidget {
               Expanded(child: Text(c.name)),
               for (final g in Genre.values)
                 Padding(
-                    padding: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.only(left: 6),
                     child: FilterChip(
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                         showCheckmark: false, label: Text(genreName(g)), selected: c.genres.contains(g),
                         onSelected: (on) => act(context, () => core.saveCategory(Category(c.id, c.name, c.slot, {...c.genres.where((x) => x != g), if (on) g}, needsIroning: c.needsIroning))))),
             ]),

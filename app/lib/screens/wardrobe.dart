@@ -52,9 +52,9 @@ class WardrobeScreen extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               sliver: SliverGrid.builder(
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.72),
-                  itemCount: items.length, itemBuilder: (_, n) => _Tile(items[n], cats[items[n].categoryId]!))),
+                  itemCount: items.length, itemBuilder: (_, n) => Appear(n, child: _Tile(items[n], cats[items[n].categoryId]!)))),
         ],
-      const SliverToBoxAdapter(child: SizedBox(height: 96)),
+      const SliverToBoxAdapter(child: SizedBox(height: 190)),
     ]);
   }
 }
@@ -66,14 +66,14 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Card(
+    return Press(child: Card(
         clipBehavior: Clip.antiAlias,
         child: InkWell(
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(row: r))),
             child: Opacity(
                 opacity: r.active ? 1 : 0.45,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Photo(r.cutoutPath ?? r.photoPath, label: r.name))),
+                  Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Hero(tag: 'item-${r.id}', child: Photo(r.cutoutPath ?? r.photoPath, label: r.name)))),
                   Padding(
                       padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -83,6 +83,6 @@ class _Tile extends StatelessWidget {
                           if (r.upload != Upload.done) Icon(Icons.cloud_upload_outlined, size: 16, color: t.colorScheme.outline, semanticLabel: 'Not on the server yet'),
                         ]),
                       ])),
-                ]))));
+                ])))));
   }
 }

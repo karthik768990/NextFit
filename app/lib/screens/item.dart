@@ -31,7 +31,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   late Upload upload = row?.upload ?? Upload.photo;
   late String photoPath = row?.photoPath ?? widget.photo!.path;
   bool looking = false, wasGuessed = false;
-  String? note;
+  String? note, autoName;
 
   @override
   void initState() {
@@ -47,7 +47,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   }
 
   /// Keeps the photo in the app's own folder and asks the server what it sees.
-  Future<void> _look() async {
+  Future<void> _look([String? slot]) async {
     setState(() => looking = true);
     final problem = await attempt(() async {
       final own = File(p.join(ref.read(filesProvider).path, 'photos', '$id${p.extension(photoPath).toLowerCase()}'))..parent.createSync(recursive: true);
@@ -59,9 +59,10 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
       }
       final sync = await ref.read(syncProvider)();
       if (sync == null) throw const FormatException('Without a server, please fill this in yourself.');
-      final (answer, file) = await sync.look(id, own);
+      final (answer, file) = await sync.look(id, own, slot);
       if (!mounted) return;
       final d = answer['detected'] as Map<String, dynamic>, cats = await ref.read(coreProvider).categories();
+      await FileImage(File(file)).evict(); // same name, new picture
       cutout = file;
       typeGuess = d['type'];
       lab = [for (final x in d['colour_lab'] as List) (x as num).toDouble()];
@@ -74,7 +75,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
         iron = cats[categoryId]?.needsIroning ?? false;
       }
       final colour = '${d['colour_name']}';
-      if (name.text.isEmpty) name.text = '${colour[0].toUpperCase()}${colour.substring(1)} ${cats[categoryId]!.name.toLowerCase()}';
+      if (name.text.isEmpty || name.text == autoName) name.text = autoName = '${colour[0].toUpperCase()}${colour.substring(1)} ${cats[categoryId]!.name.toLowerCase()}';
     });
     if (mounted) {
       setState(() {
@@ -84,17 +85,25 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     }
   }
 
-  void _setCategory(Category c, Map<String, Category> cats) => setState(() {
+  void _setCategory(Category c, Map<String, Category> cats) {
+    final before = cats[categoryId]?.slot, again = upload != Upload.photo && before != null && before != c.slot;
+    setState(() {
         // Name and description follow the correction as long as they still carry the old kind.
         final old = cats[categoryId];
         if (old != null) {
+          final auto = name.text == autoName;
           name.text = name.text.replaceFirst(old.name.toLowerCase(), c.name.toLowerCase());
+          if (auto) autoName = name.text;
           description.text = description.text.replaceFirst(_words[old.id] ?? '\u0000', _words[c.id] ?? c.name.toLowerCase());
         }
         categoryId = c.id;
         iron = c.needsIroning;
         if (c.slot != Slot.top) canLayer = false;
-      });
+        if (again) description.clear();
+    });
+    // The photo may show a person: the server has to cut out the trousers now, not the shirt it saw first.
+    if (again) _look(c.slot.name);
+  }
 
   Future<void> _save() async {
     final core = ref.read(coreProvider);
@@ -117,15 +126,15 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   @override
   Widget build(BuildContext context) {
     final cats = ref.watch(wardrobeProvider).value?.$2 ?? const {}, c = cats[categoryId], t = Theme.of(context).textTheme;
-    return Scaffold(
+    return ClothScaffold(
         appBar: AppBar(title: Text(row == null ? 'New item' : 'Edit item'), actions: [if (row != null) IconButton(tooltip: 'Remove', icon: const Icon(Icons.delete_outline), onPressed: _remove)]),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          SizedBox(height: 260, child: Photo(cutout ?? photoPath, label: 'The item')),
+          SizedBox(height: 260, child: Hero(tag: 'item-$id', child: Change(child: Photo(cutout ?? photoPath, key: ValueKey('$cutout $lab'), label: 'The item')))),
           if (looking) const Padding(padding: EdgeInsets.all(16), child: Column(children: [LinearProgressIndicator(), SizedBox(height: 8), Text('Looking at your photo. This takes about half a minute.')])),
           if (note != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Notice(note!, icon: Icons.cloud_off_outlined, actions: [TextButton(onPressed: _look, child: const Text('Try again'))])),
           const SizedBox(height: 16),
           Text(wasGuessed ? 'Kind (my guess, please check)' : 'Kind', style: t.titleSmall), const SizedBox(height: 8),
-          Wrap(spacing: 8, children: [for (final x in cats.values) ChoiceChip(label: Text(x.name), selected: x.id == categoryId, onSelected: (_) => _setCategory(x, cats))]),
+          Wrap(spacing: 8, children: [for (final x in cats.values) ChoiceChip(label: Text(x.name), selected: x.id == categoryId, onSelected: looking ? null : (_) => _setCategory(x, cats))]),
           const SizedBox(height: 16),
           TextField(controller: name, textCapitalization: TextCapitalization.sentences, maxLength: 60, decoration: const InputDecoration(labelText: 'Name', counterText: '')),
           const SizedBox(height: 16),

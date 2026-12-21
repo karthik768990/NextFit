@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,30 +16,37 @@ class DayBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final core = ref.read(coreProvider), t = Theme.of(context), planned = v.row.status == 'planned', iron = v.ironing;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: ColoredBox(
-              color: t.colorScheme.surfaceContainerHigh,
-              child: v.row.renderPath != null
-                  ? GestureDetector(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _FullPicture(v.row.renderPath!))),
-                      child: AspectRatio(aspectRatio: 2 / 3, child: Photo(v.row.renderPath, label: 'You in this outfit')))
-                  : _ItemPhotos(v))),
+      DecoratedBox(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(28), boxShadow: [BoxShadow(color: t.colorScheme.shadow.withValues(alpha: 0.18), blurRadius: 32, offset: const Offset(0, 14))]),
+          child: Change(
+              child: Hero(
+                  key: ValueKey('${v.row.id} ${v.row.renderPath}'), tag: 'look-${v.row.id}',
+                  child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      child: v.row.renderPath != null
+                          ? GestureDetector(
+                              onTap: () => Navigator.push(context, PageRouteBuilder(transitionDuration: const Duration(milliseconds: 420), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child), pageBuilder: (_, _, _) => _FullPicture(v))),
+                              child: AspectRatio(aspectRatio: 848 / 1264, child: Photo(v.row.renderPath, fit: BoxFit.cover, label: 'You in this outfit')))
+                          : v.row.renderStatus == 'waiting' ? Sheen(child: _FlatLay(v)) : _FlatLay(v))))),
       if (v.row.renderPath == null) Padding(padding: const EdgeInsets.only(top: 8), child: _RenderState(v.row)),
       const SizedBox(height: 16),
       if (planned && iron != null) ...[
         Card(
             child: ListTile(
-                leading: Icon(iron.done ? Icons.check_circle : Icons.iron_outlined, color: iron.done ? t.colorScheme.primary : null),
+                leading: Change(pop: true, child: Icon(iron.done ? Icons.check_circle : Icons.iron_outlined, key: ValueKey(iron.done), color: iron.done ? t.colorScheme.primary : null)),
                 title: Text(iron.done ? 'Ironing is done' : iron.message),
-                trailing: iron.done ? null : FilledButton(onPressed: () => act(context, () => core.ironed(v.row.date)), child: const Text('Done')))),
+                trailing: iron.done ? null : FilledButton(
+                        onPressed: () {
+                          HapticFeedback.mediumImpact();
+                          act(context, () => core.ironed(v.row.date));
+                        }, child: const Text('Done')))),
         const SizedBox(height: 12),
       ],
       Card(
           child: Column(children: [
         for (final i in [v.look.layer, v.look.top, v.look.bottom, v.look.footwear].nonNulls)
           ListTile(
-              leading: SizedBox(width: 44, height: 44, child: Photo(v.photos[i.id])),
+              leading: SizedBox(width: 48, height: 48, child: Change(child: Photo(v.photos[i.id], key: ValueKey(i.id)))),
               title: Text(i.name), subtitle: Text(i.id == v.look.layer?.id ? 'Worn open as a layer' : i.category.name),
               trailing: planned ? IconButton(tooltip: 'Swap ${i.name}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(context, ref, i)) : null),
       ])),
@@ -62,11 +70,17 @@ class DayBody extends ConsumerWidget {
                 if (ok && context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('The first outfit moved to ${longDay(to!)}.')));
               }),
         IconButton(
-            tooltip: 'I like it', isSelected: v.row.thumbs > 0, icon: const Icon(Icons.thumb_up_outlined), selectedIcon: const Icon(Icons.thumb_up),
-            onPressed: () => act(context, () => core.thumbs(v.row.date, true))),
+            tooltip: 'I like it', icon: Change(pop: true, child: Icon(v.row.thumbs > 0 ? Icons.thumb_up : Icons.thumb_up_outlined, key: ValueKey(v.row.thumbs > 0), color: v.row.thumbs > 0 ? t.colorScheme.primary : null)),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              act(context, () => core.thumbs(v.row.date, true));
+            }),
         IconButton(
-            tooltip: 'I do not like it', isSelected: v.row.thumbs < 0, icon: const Icon(Icons.thumb_down_outlined), selectedIcon: const Icon(Icons.thumb_down),
-            onPressed: () => act(context, () => core.thumbs(v.row.date, false))),
+            tooltip: 'I do not like it', icon: Change(pop: true, child: Icon(v.row.thumbs < 0 ? Icons.thumb_down : Icons.thumb_down_outlined, key: ValueKey(v.row.thumbs < 0), color: v.row.thumbs < 0 ? t.colorScheme.primary : null)),
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              act(context, () => core.thumbs(v.row.date, false));
+            }),
       ]),
     ]);
   }
@@ -92,16 +106,30 @@ class DayBody extends ConsumerWidget {
   }
 }
 
-class _ItemPhotos extends StatelessWidget {
-  const _ItemPhotos(this.v);
+/// The clothes laid out next to each other, the way you would put them on the bed. They land one after the other.
+class _FlatLay extends StatelessWidget {
+  const _FlatLay(this.v);
   final DayView v;
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(children: [
-        for (final i in [v.look.layer, v.look.top, v.look.bottom, v.look.footwear].nonNulls)
-          SizedBox(height: i.slot == Slot.footwear ? 110 : 160, child: Padding(padding: const EdgeInsets.all(6), child: Photo(v.photos[i.id], label: i.name))),
-      ]));
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme, l = v.look, light = c.brightness == Brightness.light;
+    Widget put(int n, Item i, Alignment at, double w, double h, [double turn = 0]) => Align(
+        alignment: at, child: FractionallySizedBox(widthFactor: w, heightFactor: h, child: Appear(n * 2, key: ValueKey(i.id), child: Transform.rotate(angle: turn, child: Photo(v.photos[i.id], label: i.name)))));
+    return AspectRatio(
+        aspectRatio: 4 / 5,
+        child: ColoredBox(
+            color: Color.lerp(c.surfaceContainerLowest, c.primaryContainer, light ? 0.25 : 0.35)!,
+            child: CustomPaint(
+                painter: Weave(byName(Genre.values, v.row.genre, Genre.casual), c.primary.withValues(alpha: 0.05)),
+                child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Stack(children: [
+                      put(1, l.bottom, const Alignment(1, -0.6), 0.42, 0.7, 0.03),
+                      if (l.layer != null) put(0, l.layer!, const Alignment(-1, -1), 0.58, 0.46, -0.04),
+                      put(l.layer == null ? 0 : 2, l.top, l.layer == null ? const Alignment(-1, -0.9) : const Alignment(-0.9, 0.35), l.layer == null ? 0.62 : 0.5, l.layer == null ? 0.56 : 0.4, l.layer == null ? -0.04 : 0),
+                      put(3, l.footwear, l.layer == null ? const Alignment(-0.7, 1) : const Alignment(0.6, 1), 0.44, 0.28),
+                    ])))));
+  }
 }
 
 class _RenderState extends ConsumerWidget {
@@ -128,12 +156,12 @@ class _RenderState extends ConsumerWidget {
 }
 
 class _FullPicture extends StatelessWidget {
-  const _FullPicture(this.path);
-  final String path;
+  const _FullPicture(this.v);
+  final DayView v;
   @override
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: Colors.black, appBar: AppBar(backgroundColor: Colors.transparent, foregroundColor: Colors.white), extendBodyBehindAppBar: true,
-      body: InteractiveViewer(maxScale: 6, child: Center(child: Photo(path, label: 'You in this outfit'))));
+      body: InteractiveViewer(maxScale: 6, child: Center(child: Hero(tag: 'look-${v.row.id}', child: Photo(v.row.renderPath, label: 'You in this outfit')))));
 }
 
 class DayScreen extends ConsumerWidget {
@@ -142,13 +170,13 @@ class DayScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final v = ref.watch(dayProvider(dayKey(date)));
-    return Scaffold(
+    return ClothScaffold(
         appBar: AppBar(title: Text(longDay(date))),
         body: switch (v) {
           AsyncValue(:final error?) => Center(child: Text('$error')),
           AsyncValue(hasValue: true, value: null) => const Center(child: Text('There is no outfit for this day.')),
           AsyncValue(value: final d?) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-              Text(genreName(byName(Genre.values, d.row.genre, Genre.casual)), style: Theme.of(context).textTheme.titleMedium), const SizedBox(height: 8), DayBody(d)]),
+              Align(alignment: Alignment.centerLeft, child: Swatch(byName(Genre.values, d.row.genre, Genre.casual), genreName(byName(Genre.values, d.row.genre, Genre.casual)))), const SizedBox(height: 8), DayBody(d)]),
           _ => const Center(child: CircularProgressIndicator()),
         });
   }
