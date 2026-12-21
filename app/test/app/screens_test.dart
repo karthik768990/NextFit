@@ -189,6 +189,29 @@ void main() {
     await t.end(w);
   });
 
+  testWidgets('the sun and moon icon switches the theme and remembers it', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    Brightness now() => Theme.of(t.element(find.byType(NavigationBar))).brightness;
+    expect(now(), Brightness.light);
+    await t.tap(find.byTooltip('Switch to dark'));
+    await t.settle();
+    await t.pump(const Duration(seconds: 1));
+    expect(now(), Brightness.dark);
+    expect(await t.runAsync(() => w.db.read('theme')), 'dark');
+    await t.shot('13_dark_home');
+    await t.tap(find.byTooltip('Switch to light'));
+    await t.settle();
+    await t.pump(const Duration(seconds: 1));
+    expect(now(), Brightness.light);
+    await t.tap(find.byTooltip('Settings'));
+    await t.settle();
+    await t.scrollUntilVisible(find.text('Same as phone'), 200, scrollable: find.byType(Scrollable).first);
+    await t.tap(find.text('Same as phone'));
+    await t.settle();
+    expect(await t.runAsync(() => w.db.read('theme')), 'system');
+    await t.end(w);
+  });
+
   testWidgets('clothes land one after the other, and nothing moves when animations are off', (t) async {
     final w = await t.start(DateTime(2026, 12, 31, 8));
     await t.tab('Home');

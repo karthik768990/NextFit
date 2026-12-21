@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,6 +31,25 @@ class ClothScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => Cloth(
       mood: ref.watch(moodProvider).value, moving: moving, child: Scaffold(appBar: appBar, body: SoftTop(child: Entrance(child: body))));
+}
+
+ThemeMode themeModeOf(String? saved) => switch (saved) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system };
+
+/// Sun or moon in the top bar: one press switches between light and dark. "Same as phone" is in Settings.
+class ThemeButton extends ConsumerWidget {
+  const ThemeButton({super.key});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = themeModeOf(ref.watch(settingsProvider).value?['theme']);
+    final dark = saved == ThemeMode.system ? MediaQuery.platformBrightnessOf(context) == Brightness.dark : saved == ThemeMode.dark;
+    return IconButton(
+        tooltip: dark ? 'Switch to light' : 'Switch to dark', iconSize: 22,
+        icon: Change(pop: true, child: Icon(dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, key: ValueKey(dark))),
+        onPressed: () {
+          HapticFeedback.selectionClick();
+          act(context, () => ref.read(coreProvider).db.write('theme', dark ? 'light' : 'dark'));
+        });
+  }
 }
 
 /// A picture from the phone's storage, with a calm stand-in when it is missing.

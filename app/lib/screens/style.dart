@@ -31,7 +31,7 @@ ThemeData theme(Brightness b, [Genre? mood]) {
       cardTheme: CardThemeData(elevation: 0, color: c.surfaceContainerLowest.withValues(alpha: b == Brightness.light ? 0.82 : 0.6), margin: EdgeInsets.zero, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22))),
       chipTheme: ChipThemeData(
           backgroundColor: c.surfaceContainerLowest, selectedColor: c.primary, checkmarkColor: c.onPrimary, side: BorderSide(color: c.outlineVariant), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          labelStyle: WidgetStateTextStyle.resolveWith((s) => t.labelLarge!.copyWith(color: s.contains(WidgetState.selected) ? c.onPrimary : c.onSurface))),
+          labelStyle: t.labelLarge!.copyWith(color: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? c.onPrimary : c.onSurface))),
       segmentedButtonTheme: SegmentedButtonThemeData(
           style: ButtonStyle(
               backgroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.primary : c.surfaceContainerLowest),

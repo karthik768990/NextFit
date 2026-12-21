@@ -117,6 +117,7 @@ void onWork() => Workmanager().executeTask((task, _) async {
       try {
         if (task == 'tick') {
           await app.core.tick();
+          await app.core.phone.syncSoon(); // also backs up what changed while there was no connection
           return true;
         }
         final sync = await app.sync();

@@ -25,6 +25,11 @@ class SettingsScreen extends ConsumerWidget {
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
           const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 24),
+          Text('Look', style: t.titleLarge), const SizedBox(height: 12),
+          SegmentedButton<ThemeMode>(
+              segments: const [ButtonSegment(value: ThemeMode.system, label: Text('Same as phone')), ButtonSegment(value: ThemeMode.light, label: Text('Light')), ButtonSegment(value: ThemeMode.dark, label: Text('Dark'))],
+              selected: {themeModeOf(kv['theme'])}, showSelectedIcon: false, onSelectionChanged: (s) => act(context, () => core.db.write('theme', s.first.name))),
+          const SizedBox(height: 24),
           Text('Planning', style: t.titleLarge),
           ListTile(
               contentPadding: EdgeInsets.zero, title: const Text('This week starts with'), subtitle: const Text('It switches by itself every week'),
@@ -38,8 +43,9 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           Text('Pants and shoes per kind of day', style: t.titleMedium),
           for (final c in cats.where((c) => c.slot == Slot.bottom || c.slot == Slot.footwear))
-            Row(children: [
-              Expanded(child: Text(c.name)),
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(c.name),
+              Row(mainAxisSize: MainAxisSize.min, children: [
               for (final g in Genre.values)
                 Padding(
                     padding: const EdgeInsets.only(left: 6),
@@ -47,18 +53,19 @@ class SettingsScreen extends ConsumerWidget {
                         labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                         showCheckmark: false, label: Text(genreName(g)), selected: c.genres.contains(g),
                         onSelected: (on) => act(context, () => core.saveCategory(Category(c.id, c.name, c.slot, {...c.genres.where((x) => x != g), if (on) g}, needsIroning: c.needsIroning))))),
+              ]),
             ]),
           const Text('Used the next time a day is planned.'),
           const SizedBox(height: 24),
           Text('Your data', style: t.titleLarge),
           ListTile(
-              contentPadding: EdgeInsets.zero, title: const Text('Back up now'), subtitle: Text(saved == null ? 'No backup yet. It runs every Sunday.' : 'Last backup: ${longDay(saved)}. It runs every Sunday.'),
-              trailing: const Icon(Icons.cloud_upload_outlined),
-              onTap: () => act(context, () async {
+              contentPadding: EdgeInsets.zero, title: const Text('Automatic backup'),
+              subtitle: Text(kv['serverSet'] != 'yes' ? 'Starts when the server is connected.' : saved == null ? 'Starts when your first week is planned.' : 'Saves every change by itself. Last: ${longDay(saved)}, ${TimeOfDay.fromDateTime(saved).format(context)}.'),
+              trailing: TextButton(child: const Text('Now'), onPressed: () => act(context, () async {
                     final s = await ref.read(syncProvider)();
                     if (s == null) throw const FormatException('Connect the server first.');
                     await s.backupNow();
-                  }, done: 'Backed up.', busy: 'Backing up')),
+                  }, done: 'Backed up.', busy: 'Backing up'))),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Restore from the server'), trailing: const Icon(Icons.cloud_download_outlined), onTap: () => restoreFromServer(context, ref)),
           ListTile(
               contentPadding: EdgeInsets.zero, title: const Text('Reset what the app learned about my taste'), trailing: const Icon(Icons.restart_alt),

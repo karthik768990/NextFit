@@ -209,6 +209,24 @@ def test_backup_round_trip_is_encrypted_and_keeps_one_year(env):
     assert c.put("/backup", content="nonsense").status_code == 422
 
 
+def test_many_backups_a_day_do_not_push_out_older_weeks(env):
+    c, _, _, tmp = env
+    (tmp / "backups").mkdir(exist_ok=True)
+    for age in range(1, 60):
+        for hour in ("08", "20"):
+            day = time.strftime("%Y%m%d", time.localtime(time.time() - age * 86400))
+            (tmp / "backups" / f"{day}-{hour}0000.backup").write_bytes(b"x")
+    c.put("/backup", content=json.dumps({"version": 1, "outfits": []}))
+    left = sorted(f.name for f in (tmp / "backups").glob("*.backup"))
+    days = [n[:8] for n in left]
+    assert len(set(days)) == len(days), "one per day"
+    assert 9 <= len(left) <= 11
+    assert days[-1] == time.strftime("%Y%m%d") and all("-20" in n for n in left[:-1])
+    oldest = (time.time() - time.mktime(time.strptime(days[0], "%Y%m%d"))) / 86400
+    assert oldest >= 14
+    assert c.get("/backup").json()["version"] == 1
+
+
 def test_clean_up_removes_only_old_things(env):
     c, _, wm, tmp = env
     for h, age in (("old", 400), ("new", 10)):

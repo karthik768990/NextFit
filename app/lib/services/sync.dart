@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:crypto/crypto.dart' show sha1;
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
@@ -35,11 +36,17 @@ class Sync {
     _running = true;
     _problem = null;
     try {
-      await _deletions();
-      await _uploads();
-      await _submit();
-      final open = await _collect();
-      await _tidy();
+      final int open;
+      try {
+        await _deletions();
+        await _uploads();
+        await _submit();
+        open = await _collect();
+        await _tidy();
+      } on ServerError {
+        await _backupIfDue(); // a problem with a photo or a picture must not hold up the backup
+        rethrow;
+      }
       await _backupIfDue();
       if (await db.read('serverProblem') != _problem) await db.write('serverProblem', _problem);
       return open == 0;
@@ -190,7 +197,7 @@ class Sync {
   }
 
   // ------------------------------------------------------------ backup
-  static const _settings = ['anchorMonday', 'darkTarget', 'quietFrom', 'quietTo', 'setupDone', 'setupSeen', 'bodyUploaded'];
+  static const _settings = ['anchorMonday', 'darkTarget', 'quietFrom', 'quietTo', 'setupDone', 'setupSeen', 'bodyUploaded', 'theme'];
 
   Future<Map<String, dynamic>> backup() async => {
         'version': 1,
@@ -206,23 +213,24 @@ class Sync {
       };
 
   Future<void> backupNow() async {
-    await server.putBackup(await backup());
+    final b = await backup();
+    await server.putBackup(b);
+    await db.write('backupMark', _mark(b));
     await db.write('lastBackup', core.now().toIso8601String());
   }
 
-  Future<void> _backupIfDue() async {
-    final last = DateTime.tryParse(await db.read('lastBackup') ?? '');
-    final sunday = weekStartBackup(core.now());
-    if (await db.read('setupDone') == 'yes' && (last == null || last.isBefore(sunday))) await backupNow();
-  }
+  /// Tells whether anything worth keeping is different. The time and the paths on this phone do not count.
+  static String _mark(Map<String, dynamic> b) => sha1.convert(utf8.encode(jsonEncode({
+        ...b, 'savedAt': null,
+        'outfits': [for (final o in b['outfits'] as List) {...o as Map<String, dynamic>, 'renderNote': null, 'renderPath': null, 'thumbPath': null}],
+      }))).toString();
 
-  /// The latest Sunday 3 AM.
-  static DateTime weekStartBackup(DateTime t) {
-    var d = DateTime(t.year, t.month, t.day, Core.planHour);
-    while (d.weekday != DateTime.sunday || d.isAfter(t)) {
-      d = DateTime(d.year, d.month, d.day - 1, Core.planHour);
-    }
-    return d;
+  /// True when something changed since the last backup. Before the first plan there is nothing to keep, and a new
+  /// phone must not put an empty backup over the one that is about to be restored.
+  Future<bool> backupDue() async => await db.read('setupDone') == 'yes' && await db.read('backupMark') != _mark(await backup());
+
+  Future<void> _backupIfDue() async {
+    if (await backupDue()) await backupNow();
   }
 
   /// A new phone: wardrobe, taste, settings and history come back from the server.

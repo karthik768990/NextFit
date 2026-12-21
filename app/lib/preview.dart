@@ -106,7 +106,10 @@ class _DeskState extends ConsumerState<_Desk> {
                   Flexible(child: phone),
                   const SizedBox(width: 16),
                   Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    choice('Dark', dark, (v) => dark = v), choice('Large text', large, (v) => large = v), choice('Small phone', small, (v) => small = v),
+                    choice('Dark', dark, (v) {
+                      dark = v;
+                      ref.read(coreProvider).db.write('theme', null); // the switch plays the phone's own setting
+                    }), choice('Large text', large, (v) => large = v), choice('Small phone', small, (v) => small = v),
                     choice('After 7 PM', evening, (v) => evening = v), choice('Picture ready', picture, (v) => picture = v),
                   ]),
                 ]))));

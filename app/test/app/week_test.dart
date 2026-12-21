@@ -7,7 +7,6 @@ import 'package:nextfit/engine/planner.dart';
 import 'package:nextfit/engine/rules.dart';
 import 'package:nextfit/services/core.dart';
 import 'package:nextfit/services/ports.dart';
-import 'package:nextfit/services/sync.dart';
 
 import 'fakes.dart';
 
@@ -243,10 +242,38 @@ void main() {
     expect(File(later.thumbPath!).existsSync(), true);
   });
 
-  test('the weekly backup is due once per Sunday', () {
-    expect(Sync.weekStartBackup(at(27, 2)), at(20, 3));
-    expect(Sync.weekStartBackup(at(27, 3)), at(27, 3));
-    expect(Sync.weekStartBackup(at(30, 12)), at(27, 3));
+  test('every change is backed up by itself, and only changes are', () async {
+    final w = await ready();
+    await w.until(at(29, 9));
+    await w.sync.run();
+    await w.sync.run(); // the first run only sent the pictures off
+    expect(w.server.saved, isNotNull);
+    w.server.saved = null;
+    w.time = w.time.add(const Duration(hours: 1));
+    await w.sync.run();
+    expect(w.server.saved, isNull, reason: 'nothing changed');
+
+    w.server.off = true;
+    await w.core.thumbs('2026-12-29', true);
+    expect(await w.sync.backupDue(), true);
+    await expectLater(w.sync.run(), throwsA(isA<Offline>()));
+    w.server.off = false;
+    await w.sync.run();
+    expect((w.server.saved!['outfits'] as List).where((o) => o['thumbs'] == 1).length, 1);
+    expect(await w.sync.backupDue(), false);
+
+    w.server.saved = null;
+    await w.db.write('theme', 'dark');
+    await w.sync.run();
+    expect(w.server.saved!['settings']['theme'], 'dark');
+  });
+
+  test('a new phone does not put an empty backup over the old one', () async {
+    final w = World(at(29, 9));
+    addTearDown(w.close);
+    await w.wardrobe();
+    await w.sync.run();
+    expect(w.server.saved, isNull);
   });
 
   test('the exception names the day and the reason', () => expect(NoOutfit(DateTime.utc(2026, 12, 28), 'x').reason, 'x'));

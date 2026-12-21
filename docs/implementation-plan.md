@@ -86,7 +86,7 @@ Two services that restart by themselves: **API** (always quick, no GPU) and **wo
 | `POST /render` | Send one or more outfits; an outfit already rendered returns at once |
 | `GET /render/status/{job}`, `GET /render/{job}/image` | Progress and result (phone size or full size) |
 | `DELETE /render/{job}` | Cancel, for example after a flag |
-| `PUT /backup`, `GET /backup` | Weekly copy of history, taste and settings; restore on a new phone |
+| `PUT /backup`, `GET /backup` | Copy of history, taste and settings, sent after every change; restore on a new phone |
 
 Every route needs the token. Uploads are limited in size and type. The API listens only on the server itself, and Tailscale is the only way in.
 
@@ -126,7 +126,7 @@ A small online model with three groups of weights: items, pairs and colour patte
 ### Alarms and reminders
 | When | What |
 |---|---|
-| Sunday 3 AM | Plan the week, send the renders, weekly backup. No notification |
+| Sunday 3 AM | Plan the week, send the renders. No notification |
 | Sunday–Friday 7 PM | Text with tomorrow's outfit; starts the ironing task if needed |
 | Every hour, except 2–6 AM | Ironing reminder with Done and Remind later. Swiping it away means it returns next hour |
 | Saturday 7 PM | "Tomorrow is your day off" |

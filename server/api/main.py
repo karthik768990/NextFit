@@ -358,8 +358,12 @@ async def put_backup(request: Request):
     except (ValueError, AssertionError, AttributeError):
         raise HTTPException(422, "This is not a NextFit backup") from None
     vault.write(DATA / "backups" / f"{time.strftime('%Y%m%d-%H%M%S')}.backup", json.dumps(body).encode())
-    for f in sorted((DATA / "backups").glob("*.backup"))[:-4]:
-        f.unlink()
+    # The app backs up after every change. Kept: the newest of each of the last 7 days and of the last 4 weeks.
+    files = sorted((DATA / "backups").glob("*.backup"))
+    days = {f.name[:8]: f for f in files}
+    weeks = {time.strftime("%G%V", time.strptime(d, "%Y%m%d")): f for d, f in days.items()}
+    for f in set(files) - set(list(days.values())[-7:]) - set(list(weeks.values())[-4:]):
+        f.unlink(missing_ok=True)
     return {"ok": True, "saved_at": time.time()}
 
 

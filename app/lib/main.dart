@@ -27,19 +27,24 @@ Future<void> main() async {
   if (problem != null) debugPrint('notifications: $problem'); // the app itself still works
   final app = await App.open();
   await app.core.firstStart();
+  final look = await app.core.db.read('theme');
   runApp(ProviderScope(overrides: [
     coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync),
-  ], child: const NextFit()));
+  ], child: NextFit(firstTheme: look)));
   unawaited(attempt(AndroidPhone.startBackground));
 }
 
 class NextFit extends ConsumerWidget {
-  const NextFit({super.key});
+  const NextFit({super.key, this.firstTheme});
+
+  /// Known before the first frame, so that the app does not flash in the wrong one.
+  final String? firstTheme;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final kv = ref.watch(settingsProvider).value, mood = ref.watch(moodProvider).value;
     return MaterialApp(
         title: 'NextFit', debugShowCheckedModeBanner: false, theme: theme(Brightness.light, mood), darkTheme: theme(Brightness.dark, mood),
+        themeMode: themeModeOf(kv == null ? firstTheme : kv['theme']),
         themeAnimationDuration: const Duration(milliseconds: 900), themeAnimationCurve: Curves.easeInOut, // wine melts into denim and back
         home: kv == null ? const Cloth(child: SizedBox()) : kv['setupSeen'] == 'yes' ? const Shell() : const SetupScreen());
   }
@@ -84,6 +89,13 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _catchUp();
+    if (state == AppLifecycleState.paused) attempt(_backUpLater);
+  }
+
+  /// Something changed just before the app was closed: Android finishes the backup in the background.
+  Future<void> _backUpLater() async {
+    final core = ref.read(coreProvider), sync = await ref.read(syncProvider)();
+    if (sync != null && await sync.backupDue()) await core.phone.syncSoon();
   }
 
   Future<void> _catchUp() async {
@@ -128,6 +140,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       child: Scaffold(
           extendBody: true,
           appBar: AppBar(title: Change(child: Text(const ['NextFit', 'This week', 'Wardrobe', 'History'][tab], key: ValueKey(tab))), actions: [
+            const ThemeButton(),
             IconButton(tooltip: 'Settings', icon: const Icon(Icons.settings_outlined), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()))),
           ]),
           body: SoftTop(child: Change(child: Entrance(key: ValueKey(tab), child: const [HomeScreen(), WeekScreen(), WardrobeScreen(), HistoryScreen()][tab]))),
