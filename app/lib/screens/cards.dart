@@ -119,10 +119,21 @@ const backgroundNeeds = [
 Future<List<Permission>> missingPermissions() async {
   if (kIsWeb) return const []; // the browser preview
   try {
-    return [for (final (p, _) in backgroundNeeds) if (!await p.isGranted) p];
+    return [for (final (p, _) in backgroundNeeds) if (!await _allowed(p)) p];
   } on MissingPluginException {
     return const [];
   }
+}
+
+Future<bool> _allowed(Permission p) => p == Permission.scheduleExactAlarm ? AndroidPhone.exactAlarms() : p.isGranted;
+
+/// Returns true when Android does not show the question any more.
+Future<bool> _request(Permission p) async {
+  if (p == Permission.scheduleExactAlarm) {
+    await AndroidPhone.askExactAlarms();
+    return false;
+  }
+  return (await p.request()).isPermanentlyDenied;
 }
 
 final missingProvider = FutureProvider<List<Permission>>((_) => missingPermissions());
@@ -132,7 +143,7 @@ Future<void> allowBackground(WidgetRef ref) async {
   final core = ref.read(coreProvider);
   var blocked = false;
   for (final p in await missingPermissions()) {
-    blocked |= (await p.request()).isPermanentlyDenied;
+    blocked |= await _request(p);
   }
   if (blocked) await openAppSettings(); // Android does not show the question any more
   await core.refresh(); // reminders are set again, now to the minute
@@ -187,13 +198,12 @@ class _AlarmCardState extends State<AlarmCard> with WidgetsBindingObserver {
   }
 
   Future<void> _read() => attempt(() async {
-        final now = {for (final (p, _) in backgroundNeeds) p: await p.isGranted};
+        final now = {for (final (p, _) in backgroundNeeds) p: await _allowed(p)};
         if (mounted) setState(() => on = now);
       });
 
   Future<void> _ask(Permission p) async {
-    final r = await p.request();
-    if (r.isPermanentlyDenied) await openAppSettings();
+    if (await _request(p)) await openAppSettings();
     await _read();
   }
 

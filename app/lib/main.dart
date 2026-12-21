@@ -169,7 +169,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
           child: ClipRRect(
               borderRadius: BorderRadius.circular(30),
               child: MediaQuery.removePadding(
-                  context: context, removeBottom: true,
+                  context: context, removeTop: true, removeBottom: true,
                   child: NavigationBar(
                       height: 68, backgroundColor: c.surfaceContainerLowest, selectedIndex: tab, animationDuration: const Duration(milliseconds: 450),
                       onDestinationSelected: (i) {

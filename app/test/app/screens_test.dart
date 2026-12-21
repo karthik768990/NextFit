@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,7 +60,10 @@ extension on WidgetTester {
   Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1, String? look = 'light'}) async {
     view
       ..physicalSize = size * 3
-      ..devicePixelRatio = 3;
+      ..devicePixelRatio = 3
+      // Status bar and gesture bar, as on a phone.
+      ..padding = const FakeViewPadding(top: 156, bottom: 72)
+      ..viewPadding = const FakeViewPadding(top: 156, bottom: 72);
     platformDispatcher.textScaleFactorTestValue = text;
     addTearDown(view.reset);
     addTearDown(platformDispatcher.clearTextScaleFactorTestValue);
@@ -119,6 +123,7 @@ void main() {
 
   testWidgets('home, week, wardrobe and history', (t) async {
     final w = await t.start(DateTime(2026, 12, 31, 8)); // Thursday, a classic day
+    expect(t.getSize(find.byType(NavigationBar)).height, 68, reason: 'no empty strip from the status bar');
     expect(find.text('Today'), findsOneWidget);
     expect(find.textContaining('Iron'), findsWidgets);
     await t.shot('2_home_item_photos');
@@ -263,6 +268,16 @@ void main() {
       return {for (final p in c.arguments as List) p: 1};
     });
     addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    // Exact alarms: Android itself knows, permission_handler says "denied" for ever on Android 13 and newer.
+    const alarms = MethodChannel('dexterous.com/flutter/local_notifications');
+    var exact = false;
+    AndroidFlutterLocalNotificationsPlugin.registerWith();
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(alarms, (c) async => switch (c.method) {
+          'canScheduleExactNotifications' => exact,
+          'requestExactAlarmsPermission' => exact = true,
+          _ => null,
+        });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(alarms, null));
     final w = await t.start(DateTime(2026, 12, 31, 8));
     expect(find.text('Let NextFit work in the background'), findsOneWidget);
     await t.shot('14_background');
@@ -274,7 +289,8 @@ void main() {
     await t.shot('15_background_notice');
     await t.tap(find.text('Allow'));
     await t.settle();
-    expect(asked.length, 3);
+    expect(asked.length, 2, reason: 'exact alarms are asked in another way');
+    expect(exact, isTrue);
     expect(find.textContaining('may not run in the background'), findsNothing);
     await t.end(w);
   });

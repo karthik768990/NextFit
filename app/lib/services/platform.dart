@@ -70,7 +70,7 @@ class AndroidPhone implements Phone {
       final p = n.payload ?? '';
       if (n.id != null && p.startsWith('iron:') && !open.contains(p.substring(5))) await notifications.cancel(id: n.id!);
     }
-    final exact = await notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.canScheduleExactNotifications() ?? false;
+    final exact = await exactAlarms();
     for (final m in messages) {
       await notifications.zonedSchedule(
           id: m.id, title: m.title, body: m.body, payload: m.ironing == null ? 'home' : 'iron:${m.ironing}',
@@ -78,6 +78,12 @@ class AndroidPhone implements Phone {
           androidScheduleMode: exact ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle);
     }
   }
+
+  static AndroidFlutterLocalNotificationsPlugin? get _android => notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+
+  /// Asked here and not through permission_handler: that one only knows the permission of Android 12, which newer versions do not use.
+  static Future<bool> exactAlarms() async => await _android?.canScheduleExactNotifications() ?? true;
+  static Future<void> askExactAlarms() async => _android?.requestExactAlarmsPermission();
 
   /// "Test alarms" in Setup: a real reminder with its buttons, one minute from now.
   static Future<void> test(DateTime at, BrandVariant logo) => notifications.zonedSchedule(
