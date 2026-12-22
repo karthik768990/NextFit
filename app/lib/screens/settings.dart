@@ -43,6 +43,7 @@ class SettingsScreen extends ConsumerWidget {
                     await core.refresh();
                   })),
           _DarkTarget(double.tryParse(kv['darkTarget'] ?? '') ?? 0.7),
+          const _Holiday(),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Quiet hours'), subtitle: const Text('No ironing reminders'), trailing: Row(mainAxisSize: MainAxisSize.min, children: [hour('quietFrom', 2), const Text('  to  '), hour('quietTo', 6)])),
           const SizedBox(height: 16),
           Text('Pants and shoes per kind of day', style: t.titleMedium),
@@ -77,6 +78,28 @@ class SettingsScreen extends ConsumerWidget {
                 if (await confirm(context, 'Start learning again?', 'Likes, dislikes and swaps are forgotten. Your clothes and history stay.', 'Forget') && context.mounted) await act(context, core.forgetTaste, done: 'Done.');
               }),
         ]));
+  }
+}
+
+/// Days away: nothing is planned or reminded, and the clothes of those days stay free.
+class _Holiday extends ConsumerWidget {
+  const _Holiday();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final away = ref.watch(homeProvider).value?.away, core = ref.read(coreProvider);
+    return ListTile(
+        contentPadding: EdgeInsets.zero, title: const Text('Holiday'),
+        subtitle: Text(away == null ? 'Pause outfits and reminders while you are away' : 'Away ${longDay(away.$1)} to ${longDay(away.$2)}'),
+        trailing: away == null
+            ? const Icon(Icons.luggage_outlined)
+            : TextButton(onPressed: () => act(context, core.back), child: const Text('End')),
+        onTap: () async {
+          final today = day(core.now());
+          final range = await showDateRangePicker(
+              context: context, firstDate: today, lastDate: today.add(const Duration(days: 365)), helpText: 'Days away',
+              initialDateRange: away == null ? null : DateTimeRange(start: away.$1.isBefore(today) ? today : away.$1, end: away.$2));
+          if (range != null && context.mounted) await act(context, () => core.setAway(range.start, range.end), done: 'Enjoy your holiday.');
+        });
   }
 }
 

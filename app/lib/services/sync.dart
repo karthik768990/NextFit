@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 
 import '../data/db.dart';
 import '../engine/models.dart';
+import '../engine/rules.dart';
 import 'core.dart';
 import 'ports.dart';
 
@@ -119,8 +120,14 @@ class Sync {
     final notReady = {for (final i in await (db.select(db.items)..where((t) => t.upload.equals(Upload.done.index).not())).get()) i.id};
     final want = await _wanted(notReady);
     if (want.isEmpty || await db.read('bodyUploaded') != 'yes') return;
+    // The watch goes on the picture once its photo is on the server; until then the outfit is drawn without it.
+    final all = {for (final i in await core.items()) i.id: i};
+    String? watch(OutfitRow o) => switch (Core.lookOf(o, all)) {
+          final look? => watchFor(look, all.values.where((i) => !notReady.contains(i.id)))?.id,
+          null => null,
+        };
     try {
-      final jobs = await server.render([for (final o in want) RenderRequest(o.date, o.topId, o.bottomId, o.footwearId, o.layerId, o.jobId)]);
+      final jobs = await server.render([for (final o in want) RenderRequest(o.date, o.topId, o.bottomId, o.footwearId, o.layerId, o.jobId, watchId: watch(o))]);
       for (final (n, j) in jobs.indexed) {
         await _outfit(want[n].id, OutfitsCompanion(jobId: Value(j.id), renderStatus: const Value('waiting'), renderNote: Value(j.note)));
       }

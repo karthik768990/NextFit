@@ -35,6 +35,16 @@ class HomeScreen extends ConsumerWidget {
             Notice(h.alert!, icon: Icons.warning_amber, error: true, actions: [TextButton(onPressed: () => _plan(context, ref), child: const Text('Plan again'))]),
             const SizedBox(height: 12),
           ],
+          if (h.away case (final from, final to)?) ...[
+            Notice(
+                from.isAfter(day(core.now())) ? 'Away from ${longDay(from)} to ${longDay(to)}. No outfits or reminders on those days.' : 'You are away until ${longDay(to)}. No outfits or reminders until then.',
+                icon: Icons.luggage_outlined,
+                actions: [
+                  if (!from.isAfter(day(core.now()))) FilledButton(onPressed: () => act(context, core.back, done: 'Welcome back.'), child: const Text("I'm back"))
+                  else TextButton(onPressed: () => act(context, core.back), child: const Text('Cancel the holiday')),
+                ]),
+            const SizedBox(height: 12),
+          ],
           if (h.update != null) ...[
             Notice('NextFit ${h.update!.version} is ready.', icon: Icons.system_update, actions: [FilledButton(onPressed: () => startUpdate(context, ref, h.update), child: const Text('Update'))]),
             const SizedBox(height: 12),
@@ -57,6 +67,8 @@ class HomeScreen extends ConsumerWidget {
           ],
           if (d != null)
             Appear(2, child: DayBody(d))
+          else if (h.away case (final from, final to)? when !h.date.isBefore(from) && !h.date.isAfter(to))
+            const _Empty(Icons.beach_access_outlined, 'You are away', 'Enjoy the break. Outfits start again the day after you come back.')
           else if (h.date.weekday == DateTime.sunday)
             const _Empty(Icons.weekend_outlined, 'It is your day off', 'The next outfit shows up here on Sunday evening.')
           else ...[

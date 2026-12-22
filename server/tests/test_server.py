@@ -40,6 +40,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "helper", helper)
     monkeypatch.setattr(wm, "GPU_COMMAND", str(tmp_path / "no-such-command"))
     monkeypatch.setattr(wm, "PAUSE_STATE", tmp_path / "state.json")
+    monkeypatch.setattr(wm, "SHM", tmp_path / "shm")  # never the real one: a batch may be running on this machine
     with TestClient(main.app, headers={"Authorization": "Bearer secret"}) as c:
         yield c, main, wm, tmp_path
 
@@ -252,3 +253,33 @@ def test_app_update_is_offered_only_when_published(env):
     assert c.get("/app/apk", headers={"Authorization": "Bearer wrong"}).status_code == 401
     (tmp / "app" / "nextfit-10.apk").unlink()
     assert c.get("/app/latest").status_code == 404, "a missing file is never offered"
+
+
+def test_watch_and_rolled_sleeves_reach_the_batch(env, monkeypatch):
+    c, _, wm, _ = env
+    wardrobe(c)
+    add(c, "watch-1", "watch")
+    assert c.put("/items/top-1", json={"slot": "top", "description": "a navy shirt", "details": {"categoryId": "shirt"}}).status_code == 200
+    assert c.put("/items/top-2", json={"slot": "top", "description": "a navy t-shirt", "details": {"categoryId": "tshirt"}}).status_code == 200
+    monkeypatch.setattr(wm, "free_gb", lambda: 40)
+    specs, inner = [], fake_run(env)
+
+    def run(cmd, minutes):
+        specs.append(json.loads((env[3] / "batches" / cmd[-1] / "spec.json").read_text()))
+        return inner(cmd, minutes)
+    monkeypatch.setattr(wm, "run", run)
+    with_watch = c.post("/render", json={"outfits": [outfit(watchId="watch-1")]}).json()["jobs"][0]
+    without = c.post("/render", json={"outfits": [outfit("top-2")]}).json()["jobs"][0]
+    assert with_watch["hash"] != c.post("/render", json={"outfits": [outfit()]}).json()["jobs"][0]["hash"], "the watch is part of the picture"
+    step(wm)
+    outfits = {o["id"]: o for o in specs[0]["outfits"]}
+    a, b = outfits[with_watch["hash"]], outfits[without["hash"]]
+    assert a["watch"] == "watch-1-watch" and specs[0]["garments"]["watch-1-watch"]["category"] == "watch"
+    assert a.get("roll") is True and "roll" not in b, "only a button-up shirt is rolled up; the kind chosen in the app wins over the guess"
+
+
+def test_watches_are_silver_or_black():
+    from worker.clothing import describe
+    assert describe("watch", (70, 1, 2)) == "silver metal link wristwatch"
+    assert describe("watch", (15, 0, 0)) == "black metal link wristwatch"
+    assert describe("watch", (60, 10, 40)).startswith("khaki") or "silver" not in describe("watch", (60, 10, 40))

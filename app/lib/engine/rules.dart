@@ -70,3 +70,16 @@ String whyEmpty(List<Item> items, Genre genre, {Set<String> used = const {}, boo
   if (shoes.isEmpty) return 'You have no shoes for a ${genre.name} day.';
   return 'No free pants go with your shoes on a ${genre.name} day: one has to be light and the other dark.';
 }
+
+
+/// The watch for a look: with a dark top the lightest one (silver), with a light or medium top the darkest (black).
+/// The top that shows counts: an open layer over a T-shirt. Watches that are not in use are skipped; null when none is left.
+Item? watchFor(Look look, Iterable<Item> items) {
+  final watches = [for (final i in items) if (i.active && i.slot == Slot.watch) i];
+  if (watches.isEmpty) return null;
+  final dark = (look.layer ?? look.top).tone == Tone.dark;
+  // The tone the user confirmed comes first, the measured lightness decides within it.
+  double light(Item i) => (2 - i.tone.index) * 1000 + i.colour.l;
+  watches.sort((a, b) => light(a) != light(b) ? light(a).compareTo(light(b)) : a.id.compareTo(b.id));
+  return dark ? watches.last : watches.first;
+}

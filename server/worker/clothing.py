@@ -14,12 +14,14 @@ TYPES = {
     "slipper": ("footwear", "leather slippers", ["a photo of leather slippers", "a photo of leather sandals"]),
     "boots": ("footwear", "boots", ["a photo of leather boots", "a photo of ankle boots"]),
     "shoes": ("footwear", "leather shoes", ["a photo of leather loafers", "a photo of formal leather shoes"]),
+    "watch": ("watch", "metal link wristwatch", ["a photo of a wristwatch with a metal link bracelet", "a photo of a wristwatch"]),
 }
 # Top, bottom or footwear first, on the cut-out garment: comparing all kinds on the whole photo took a dark shirt for jeans.
 GROUPS = {
     "top": ["a photo of a shirt, t-shirt, sweater or hoodie", "a photo of clothing for the upper body with sleeves"],
     "bottom": ["a photo of trousers, jeans or pants", "a photo of clothing for the legs"],
     "footwear": ["a photo of shoes", "a photo of footwear"],
+    "watch": ["a photo of a wristwatch", "a photo of a watch with a metal strap"],
 }
 # name: L, a, b
 COLOURS = {
@@ -42,7 +44,9 @@ def colour_name(lab):
 
 
 def describe(kind, lab, layer=False):
-    text = f"{colour_name(lab)} {TYPES[kind][1]}"
+    # Bare metal: a light grey watch is silver, a dark one black.
+    grey = kind == "watch" and math.hypot(lab[1], lab[2]) < 12
+    text = f"{('silver' if lab[0] > DARK_BELOW else 'black') if grey else colour_name(lab)} {TYPES[kind][1]}"
     if kind == "shirt":
         text += " with collar and front buttons"
     return f"an open unbuttoned {text} worn over a t-shirt" if layer else text if TYPES[kind][0] != "top" else f"a {text}"

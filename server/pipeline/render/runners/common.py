@@ -119,7 +119,7 @@ def main(load, infer, slots, steps):
     ap.add_argument("--person")
     ap.add_argument("--garment", action="append", default=[],
                     help="repeat for --slot outfit, in the order bottom, top, shoe")
-    ap.add_argument("--slot", choices=["top", "bottom", "shoe", "outfit", "person"])
+    ap.add_argument("--slot", choices=["top", "bottom", "shoe", "outfit", "person", "sleeves", "watch"])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out")
     ap.add_argument("--jobs", help="JSON list of jobs; the model is loaded once")

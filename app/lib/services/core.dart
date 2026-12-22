@@ -20,11 +20,12 @@ class Core {
 
   // ------------------------------------------------------------ settings
   Future<void> firstStart() async {
+    // Kinds added in a later version (the watch) reach phones that started earlier; kinds the user changed stay as they are.
+    for (final c in defaultCategories) {
+      await db.into(db.categories).insert(CategoriesCompanion.insert(id: c.id, json: jsonEncode(c.toJson())), mode: InsertMode.insertOrIgnore);
+    }
     if (await db.read('anchorMonday') != null) return;
     await db.transaction(() async {
-      for (final c in defaultCategories) {
-        await db.into(db.categories).insertOnConflictUpdate(CategoriesCompanion.insert(id: c.id, json: jsonEncode(c.toJson())));
-      }
       await db.write('anchorMonday', dayKey(mondayOf(now())));
       await db.write('darkTarget', '0.7');
     });
@@ -59,6 +60,10 @@ class Core {
     return [for (final r in await db.select(db.items).get()) toItem(r, cats)];
   }
 
+  /// What a day's message names: the clothes, then the watch that goes with them.
+  static String names(Look look, Iterable<Item> all) =>
+      [look.layer, look.top, look.bottom, look.footwear, watchFor(look, all)].nonNulls.map((i) => i.name).join(', ');
+
   static Look? lookOf(OutfitRow o, Map<String, Item> all) {
     final t = all[o.topId], b = all[o.bottomId], f = all[o.footwearId], l = o.layerId == null ? null : all[o.layerId];
     return t == null || b == null || f == null || (o.layerId != null && l == null) ? null : Look(t, b, f, layer: l);
@@ -92,6 +97,49 @@ class Core {
     return Planner(items: all.values.toList(), scorer: Scorer(taste: await taste(), history: history, darkTarget: await darkTarget()), anchorMonday: await anchor());
   }
 
+  // ------------------------------------------------------------ holiday
+  /// The days away, both ends included, or null. A holiday that is over is forgotten.
+  Future<(DateTime, DateTime)?> away() async {
+    final s = await db.read('away'), parts = s?.split('|');
+    if (parts == null || parts.length != 2) return null;
+    final range = (parseDay(parts[0]), parseDay(parts[1]));
+    if (range.$2.isBefore(day(now()))) {
+      await db.write('away', null);
+      return null;
+    }
+    return range;
+  }
+
+  static bool isAway((DateTime, DateTime)? range, DateTime d) => range != null && !d.isBefore(range.$1) && !d.isAfter(range.$2);
+
+  /// No outfits, no ironing and no reminders on these days. Outfits already planned for them are dropped, so their clothes are free again.
+  Future<void> setAway(DateTime from, DateTime to) async {
+    from = day(from);
+    to = day(to);
+    if (to.isBefore(from)) throw const FormatException('The holiday ends before it starts.');
+    if (to.isBefore(day(now()))) throw const FormatException('This holiday is already over.');
+    final a = dayKey(from), b = dayKey(to);
+    await db.transaction(() async {
+      await db.write('away', '$a|$b');
+      await (db.delete(db.outfits)..where((o) => o.date.isBetweenValues(a, b) & o.status.equals('planned'))).go();
+      await (db.delete(db.ironingTasks)..where((t) => t.outfitDate.isBetweenValues(a, b))).go();
+      await (db.delete(db.reserved)..where((r) => r.date.isBetweenValues(a, b))).go();
+    });
+    await changed();
+  }
+
+  /// "I'm back": the rest of the week is planned again.
+  Future<void> back() async {
+    if (await away() == null) return;
+    await db.write('away', null); // the days already past have no outfits, so nothing counts as worn
+    try {
+      if (await planWeek()) return;
+    } on NoOutfit {
+      return; // the alert is stored and shown
+    }
+    await refresh();
+  }
+
   // ------------------------------------------------------------ planning
   /// Sunday from 3 AM on belongs to the coming week.
   DateTime weekToPlan() {
@@ -102,9 +150,10 @@ class Core {
   /// Plans the days that have no outfit yet. Returns false when nothing was missing. Throws [NoOutfit] and stores the alert.
   Future<bool> planWeek() async {
     final monday = weekToPlan(), today = day(now());
+    final holiday = await away();
     final days = [
       for (var i = 0; i < 6; i++)
-        if (!monday.add(Duration(days: i)).isBefore(today)) monday.add(Duration(days: i)),
+        if (monday.add(Duration(days: i)) case final d when !d.isBefore(today) && !isAway(holiday, d)) d,
     ];
     final open = [for (final d in days) if (await outfitOn(dayKey(d)) == null) d];
     if (open.isEmpty) return false;
@@ -325,7 +374,7 @@ class Core {
   /// Every message of the coming eight days, worked out from what is stored. Safe to call at any time.
   Future<List<Message>> messages() async {
     final t = now(), all = {for (final i in await items()) i.id: i}, out = <Message>[], q = await quiet();
-    final tasks = {for (final x in await db.select(db.ironingTasks).get()) x.outfitDate: x}, first = await anchor();
+    final tasks = {for (final x in await db.select(db.ironingTasks).get()) x.outfitDate: x}, first = await anchor(), holiday = await away();
     void add(Message m) {
       if (m.at.isAfter(t)) out.add(m.withLogo(variantFor(day(m.at), first)));
     }
@@ -333,13 +382,14 @@ class Core {
     for (var i = -1; i < 8; i++) {
       final eve = DateTime(t.year, t.month, t.day + i, evening), next = DateTime(t.year, t.month, t.day + i + 1);
       final code = eve.month * 100 + eve.day; // unique within a year, the same on every call
+      if (isAway(holiday, next)) continue;
       if (eve.weekday == DateTime.saturday) {
         add(Message(code * 100, eve, 'Tomorrow is your day off', 'Enjoy your Sunday.'));
         continue;
       }
       final date = dayKey(next), o = await outfitOn(date), look = o == null ? null : lookOf(o, all);
       if (o == null || look == null || o.status != 'planned') continue;
-      final genre = o.genre == 'classic' ? 'Classic' : 'Casual', names = [look.layer, look.top, look.bottom, look.footwear].nonNulls.map((i) => i.name).join(', ');
+      final genre = o.genre == 'classic' ? 'Classic' : 'Casual', names = Core.names(look, all.values);
       final task = tasks[date], iron = task != null && !task.done;
       add(Message(code * 100, eve, 'Tomorrow · $genre', iron ? '$names. ${task.message}.' : names));
       if (!iron) continue;
@@ -369,18 +419,19 @@ class Core {
 
   /// The logo of the next two months, and the widget's text for as far as there are outfits.
   Future<Map<String, DayText>> days() async {
-    final all = {for (final i in await items()) i.id: i}, first = await anchor(), today = day(now());
+    final all = {for (final i in await items()) i.id: i}, first = await anchor(), today = day(now()), holiday = await away();
     Future<(String, bool)> about(DateTime d) async {
+      if (isAway(holiday, d)) return ('Away', true);
       final g = genreOf(d, first), o = g == null ? null : await outfitOn(dayKey(d)), look = o == null ? null : lookOf(o, all);
       if (g == null) return ('Day off', true);
       final name = g == Genre.classic ? 'Classic' : 'Casual';
-      return look == null ? (name, false) : ('$name: ${[look.layer, look.top, look.bottom, look.footwear].nonNulls.map((i) => i.name).join(', ')}', true);
+      return look == null ? (name, false) : ('$name: ${Core.names(look, all.values)}', true);
     }
 
     final out = <String, DayText>{};
     for (var i = -1; i < 60; i++) {
       final d = today.add(Duration(days: i)), known = i < 14, now = known ? await about(d) : ('', false), next = known ? await about(d.add(const Duration(days: 1))) : ('', false);
-      final text = now.$1 == 'Day off' ? 'Day off' : now.$1.isEmpty ? 'Open NextFit to plan your week' : 'Today · ${now.$1}';
+      final text = now.$1 == 'Day off' || now.$1 == 'Away' ? now.$1 : now.$1.isEmpty ? 'Open NextFit to plan your week' : 'Today · ${now.$1}';
       out[dayKey(d)] = DayText(variantFor(d, first), text, next.$2 ? 'Tomorrow · ${next.$1}' : text);
     }
     return out;

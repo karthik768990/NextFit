@@ -6,6 +6,7 @@ import '../data/db.dart';
 import '../engine/models.dart';
 import '../state/state.dart';
 import 'common.dart';
+import 'item.dart';
 
 /// One day's outfit: the picture on you, or the item photos while there is none, and everything you can do with it.
 class DayBody extends ConsumerWidget {
@@ -47,8 +48,13 @@ class DayBody extends ConsumerWidget {
         for (final i in [v.look.layer, v.look.top, v.look.bottom, v.look.footwear].nonNulls)
           ListTile(
               leading: SizedBox(width: 48, height: 48, child: Change(child: Photo(v.photos[i.id], key: ValueKey(i.id)))),
-              title: Text(i.name), subtitle: Text(i.id == v.look.layer?.id ? 'Worn open as a layer' : i.category.name),
+              title: Text(i.name), subtitle: Text(i.id == v.look.layer?.id ? 'Worn open as a layer' : i.category.name), onTap: () => openItem(context, ref, i.id),
               trailing: planned ? IconButton(tooltip: 'Swap ${i.name}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(context, ref, i)) : null),
+        if (v.watch case final w?)
+          ListTile(
+              leading: SizedBox(width: 48, height: 48, child: Change(child: Photo(v.photos[w.id], key: ValueKey(w.id)))),
+              title: Text(w.name), subtitle: Text('Watch · goes with a ${(v.look.layer ?? v.look.top).tone == Tone.dark ? 'dark' : 'lighter'} top'),
+              onTap: () => openItem(context, ref, w.id)),
       ])),
       const SizedBox(height: 12),
       if (v.row.why.isNotEmpty)
@@ -106,6 +112,12 @@ class DayBody extends ConsumerWidget {
   }
 }
 
+/// The item's own page in the wardrobe, as if it was tapped there.
+Future<void> openItem(BuildContext context, WidgetRef ref, String id) async {
+  final db = ref.read(coreProvider).db, row = await (db.select(db.items)..where((t) => t.id.equals(id))).getSingleOrNull();
+  if (row != null && context.mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(row: row)));
+}
+
 /// The clothes laid out next to each other, the way you would put them on the bed. They land one after the other.
 class _FlatLay extends StatelessWidget {
   const _FlatLay(this.v);
@@ -128,6 +140,7 @@ class _FlatLay extends StatelessWidget {
                       if (l.layer != null) put(0, l.layer!, const Alignment(-1, -1), 0.58, 0.46, -0.04),
                       put(l.layer == null ? 0 : 2, l.top, l.layer == null ? const Alignment(-1, -0.9) : const Alignment(-0.9, 0.35), l.layer == null ? 0.62 : 0.5, l.layer == null ? 0.56 : 0.4, l.layer == null ? -0.04 : 0),
                       put(3, l.footwear, l.layer == null ? const Alignment(-0.7, 1) : const Alignment(0.6, 1), 0.44, 0.28),
+                      if (v.watch case final w?) put(4, w, l.layer == null ? const Alignment(1, 1) : const Alignment(-1, 1), 0.24, 0.18, 0.1),
                     ])))));
   }
 }

@@ -19,16 +19,23 @@ from api import db
 from api.settings import DATA, GPU_COMMAND, KEEP_DAYS, KEEP_STEP_DAYS, MIN_FREE_DISK_GB, PAUSE_STATE, SERVER, make_dirs
 
 BATCH = 6
-NEED_GB = {"shoes": 28, "outfits": 21}  # free memory needed with and without a shoe still to draw
+NEED_GB = {"shoes": 28, "outfits": 28}  # free memory needed with and without a shoe still to draw; rolled sleeves and the watch use FLUX too
 MAX_MINUTES = 60
+PER_OUTFIT = 6  # minutes, worst case: the clothes, then FLUX for the sleeves and the watch
 MAX_ATTEMPTS = 3
 RETRY_S = int(os.environ.get("NEXTFIT_RETRY_S", 300))
 stop = threading.Event()
 
 
+def kind_of(item):
+    """The kind the owner chose in the app, else the server's guess."""
+    d = json.loads(item["details"] or "{}")
+    return d.get("categoryId") or json.loads(item["detected"] or "{}").get("type")
+
+
 def limit_minutes(shoes, outfits):
-    """Worst-case time: loading, then about 5 minutes measured per new shoe and 2 per outfit, with room to spare."""
-    return min(MAX_MINUTES, 5 + 9 * shoes + 4 * outfits)
+    """Worst-case time: loading, then about 5 minutes measured per new shoe and up to 6 per outfit (FLUX for sleeves and watch), with room to spare."""
+    return min(MAX_MINUTES, 5 + 9 * shoes + PER_OUTFIT * outfits)
 
 
 def free_gb():
@@ -53,7 +60,7 @@ def pick(c):
             c.execute("UPDATE jobs SET status='done', finished=? WHERE id=?", (now, r["id"]))
             continue
         outfits = sum(x["kind"] == "outfit" for x, _ in chosen) + (r["kind"] == "outfit")
-        if chosen and (len(chosen) >= BATCH or 5 + 9 * len(shoes | new) + 4 * outfits > MAX_MINUTES):
+        if chosen and (len(chosen) >= BATCH or 5 + 9 * len(shoes | new) + PER_OUTFIT * outfits > MAX_MINUTES):
             break
         chosen.append((r, rows))
         shoes |= new
@@ -85,9 +92,12 @@ def run(cmd, minutes):
     return asked or p.returncode
 
 
+SHM = Path("/dev/shm")  # tests use their own folder: wiping the real one would destroy a batch that is running
+
+
 def wipe_memory():
     """A killed batch may leave the plain photo in memory-backed storage."""
-    for d in Path("/dev/shm").glob(f"nextfit-{os.getuid()}-*"):
+    for d in SHM.glob(f"nextfit-{os.getuid()}-*"):
         shutil.rmtree(d, ignore_errors=True)
 
 
@@ -105,6 +115,9 @@ def do_batch(chosen, shoes):
                 text = f"an open unbuttoned {text.removeprefix('a ')} worn over a t-shirt"
             spec["garments"][f"{x['id']}-{slot}"] = {"file": str(DATA / "items" / x["id"] / x["file"]), "category": slot, "description": text}
             out[slot] = f"{x['id']}-{slot}"
+        shows = rows.get("layer") or rows.get("top")
+        if r["kind"] == "outfit" and shows is not None and kind_of(shows) == "shirt":
+            out["roll"] = True  # the owner wears button-up shirts with the sleeves rolled up to below the elbow
         spec["outfits"].append(out)
     with db.connect() as c:
         body = c.execute("SELECT * FROM mannequin WHERE id=?", (spec["mannequin"],)).fetchone()

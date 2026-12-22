@@ -9,11 +9,13 @@ from PIL import Image
 from .. import colour
 from ..checks.checks import best_try, check_step, dark_share
 from ..core import digest, log, read_rgb, run_model, save_png, write_json
+from . import extras
 from . import regions as R
 
 SIZE = (768, 1024)
 SHOE_SIZE = (896, 896)  # same pixel count as 768x1024, so the same speed
 SLOTS = {"bottom": ("bottom", None), "top": ("top", ["idm"]), "layer": ("layer", ["idm"]), "footwear": ("shoe", None)}
+PARTS = ("bottom", "top", "layer", "footwear", "watch")
 
 
 def render_step(slot, key, models, items, cfg, vision, work):
@@ -143,4 +145,8 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
         for o, it, rec in zip(group, items, render_step(slot, key, models or r[f"{key}_models"], items, cfg, vision, work)):
             state[o["id"]].update(canvas=it["canvas"], labels=it["labels"])
             state[o["id"]]["steps"].append({**rec, "garment": o[key]})
+    if r.get("roll_sleeves", True):
+        extras.sleeves([(o, garments[o.get("layer") or o["top"]][2]) for o in outfits if o.get("roll")], state, cfg, vision, work)
+    if r.get("watch", True):
+        extras.watch([o for o in outfits if o.get("watch")], state, garments, cfg, vision, work)
     return state

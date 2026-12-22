@@ -16,7 +16,7 @@ MIN_FREE_DISK_GB = float(os.environ.get("NEXTFIT_MIN_DISK_GB", 20))
 
 # Bump when a change in the render pipeline should make old pictures out of date.
 RENDER_VERSION = 1
-SLOTS = ("bottom", "top", "layer", "footwear")
+SLOTS = ("bottom", "top", "layer", "footwear", "watch")
 APP_DIR = DATA / "app"  # the newest NextFit APK and latest.json, written by deploy/publish_app.py
 
 GPU_COMMAND = "/usr/local/sbin/nextfit-gpu"  # root-owned; installed by deploy/install-gpu-pause.sh

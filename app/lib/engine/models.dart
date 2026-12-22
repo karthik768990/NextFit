@@ -3,7 +3,8 @@ library;
 
 import 'dart:math';
 
-enum Slot { top, layer, bottom, footwear }
+/// [watch] is not part of the outfit rules: [watchFor] picks it from the top.
+enum Slot { top, layer, bottom, footwear, watch }
 
 enum Tone { light, medium, dark }
 
@@ -45,6 +46,7 @@ const defaultCategories = [
   Category('slipper', 'Leather slippers', Slot.footwear, {Genre.classic}),
   Category('boots', 'Boots', Slot.footwear, _both),
   Category('shoes', 'Leather shoes', Slot.footwear, {Genre.classic}),
+  Category('watch', 'Watch', Slot.watch, _both),
 ];
 
 /// Lightness and colour as people see them: L 0-100, a green-red, b blue-yellow.

@@ -31,10 +31,13 @@ final revision = StreamProvider<int>((ref) async* {
 
 /// One day as the screens show it.
 class DayView {
-  const DayView(this.date, this.row, this.look, this.photos, this.ironing);
+  const DayView(this.date, this.row, this.look, this.photos, this.ironing, [this.watch]);
   final DateTime date;
   final OutfitRow row;
   final Look look;
+
+  /// Not planned: worked out from the top, see [watchFor].
+  final Item? watch;
 
   /// Item id to the picture on the phone, for when there is no render.
   final Map<String, String> photos;
@@ -42,7 +45,10 @@ class DayView {
 }
 
 class HomeInfo {
-  const HomeInfo(this.date, this.day, this.alert, this.suggestion, this.planned, this.hasBody, this.problem, [this.update]);
+  const HomeInfo(this.date, this.day, this.alert, this.suggestion, this.planned, this.hasBody, this.problem, [this.update, this.away]);
+
+  /// The holiday that is on or coming.
+  final (DateTime, DateTime)? away;
 
   /// A newer NextFit on the server.
   final AppRelease? update;
@@ -59,10 +65,10 @@ Map<String, String> _photos(List<ItemRow> rows) => {for (final r in rows) r.id: 
 
 Future<DayView?> _view(Core core, DateTime date) async {
   final o = await core.outfitOn(dayKey(date)), rows = await core.db.select(core.db.items).get(), cats = await core.categories();
-  final look = o == null ? null : Core.lookOf(o, {for (final r in rows) r.id: Core.toItem(r, cats)});
+  final all = {for (final r in rows) r.id: Core.toItem(r, cats)}, look = o == null ? null : Core.lookOf(o, all);
   if (o == null || look == null) return null;
   final iron = await (core.db.select(core.db.ironingTasks)..where((t) => t.outfitDate.equals(o.date))).getSingleOrNull();
-  return DayView(date, o, look, _photos(rows), iron);
+  return DayView(date, o, look, _photos(rows), iron, watchFor(look, all.values));
 }
 
 /// The day Home shows: tomorrow from 7 PM on.
@@ -84,7 +90,7 @@ final homeProvider = FutureProvider<HomeInfo>((ref) async {
   final ask = (await core.taste()).suggestion(), items = await core.items();
   return HomeInfo(date, await _view(core, date), await core.db.read('alert'), items.where((i) => i.id == ask).firstOrNull,
       await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'),
-      Updater.ready(await core.db.read('updateReady')));
+      Updater.ready(await core.db.read('updateReady')), await core.away());
 });
 
 /// The kind of day that Home shows. It sets the colour of the whole app; null is the day off.
@@ -114,12 +120,12 @@ final dayProvider = FutureProvider.family<DayView?, String>((ref, date) {
   return _view(ref.watch(coreProvider), parseDay(date));
 });
 
-final weekProvider = FutureProvider<List<(DateTime, Genre, DayView?)>>((ref) async {
+final weekProvider = FutureProvider<List<(DateTime, Genre, DayView?, bool)>>((ref) async {
   ref.watch(revision);
-  final core = ref.watch(coreProvider), monday = core.weekToPlan(), anchor = await core.anchor();
+  final core = ref.watch(coreProvider), monday = core.weekToPlan(), anchor = await core.anchor(), holiday = await core.away();
   return [
     for (var i = 0; i < 6; i++)
-      if (monday.add(Duration(days: i)) case final d) (d, genreOf(d, anchor)!, await _view(core, d)),
+      if (monday.add(Duration(days: i)) case final d) (d, genreOf(d, anchor)!, await _view(core, d), Core.isAway(holiday, d)),
   ];
 });
 

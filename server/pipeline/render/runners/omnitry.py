@@ -5,7 +5,7 @@ from common import MODELS, main, use_repo
 
 W = MODELS / "omnitry" / "weights"
 STEPS, GUIDANCE = 20, 30
-CLASSES = {"top": "top clothes", "bottom": "bottom clothes", "shoe": "shoe"}
+CLASSES = {"top": "top clothes", "bottom": "bottom clothes", "shoe": "shoe", "watch": "bracelet"}  # OmniTry has no watch class: a metal-link watch is worn like a bracelet
 
 
 def load(check_only=False):
@@ -83,4 +83,4 @@ def infer(ctx, person, garments, slot, seed):
 
 
 if __name__ == "__main__":
-    main(load, infer, ["top", "bottom", "shoe"], STEPS)
+    main(load, infer, ["top", "bottom", "shoe", "watch"], STEPS)

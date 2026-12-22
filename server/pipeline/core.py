@@ -23,7 +23,7 @@ RUNNERS = SERVER / "pipeline/render/runners"
 # model: (runner, env, free GPU memory needed in GiB)
 MODELS = {"fashn": ("fashn_vton_masked.py", "fashn-vton", 8), "idm": ("idm_vton.py", "idm-vton", 20),
           "omnitry": ("omnitry.py", "omnitry", 27), "fastfit": ("fastfit.py", "fastfit", 8),
-          "sd_upscale": ("sd_upscale.py", "omnitry", 14)}
+          "sd_upscale": ("sd_upscale.py", "omnitry", 14), "flux_fill": ("flux_fill.py", "omnitry", 27)}
 
 
 def log(msg):
@@ -170,7 +170,7 @@ def run_model(name, jobs, cfg, cache):
     cache.mkdir(parents=True, exist_ok=True)
     code = digest(RUNNERS / runner, *([RUNNERS / "fashn_vton.py"] if name == "fashn" else []))
     for j in jobs:
-        files = [Path(j["person"]), *map(Path, j["garments"]), *([Path(j["keep_mask"])] if j.get("keep_mask") else [])]
+        files = [Path(j["person"]), *map(Path, j["garments"]), *(Path(j[k]) for k in ("keep_mask", "mask") if j.get(k))]
         j["out"] = str(cache / (name + "_" + digest(code, j["slot"], j["seed"], j.get("description"), j.get("params"), *files) + ".png"))
     py = SERVER / "envs" / env / ".venv/bin/python"
     rejected = {}

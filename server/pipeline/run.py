@@ -17,7 +17,7 @@ import yaml
 from .core import SERVER, Vision, digest, load_config, log, write_json
 from .finish.finish import finish
 from .ingest.clean import clean_garment, clean_person
-from .render.chain import render
+from .render.chain import PARTS, render
 
 CODE = [p for p in sorted((SERVER / "pipeline").rglob("*.py")) if "runners" not in p.parts and p.name != "run.py"]
 
@@ -32,8 +32,8 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
     out_dir, cache = Path(out_dir), Path(cache)
     records, todo = {}, []
     for o in outfits:
-        files = [Path(garments[o[k]]["file"]) for k in ("bottom", "top", "layer", "footwear") if o.get(k)]
-        texts = [garments[o[k]]["description"] for k in ("top", "layer") if o.get(k)]
+        files = [Path(garments[o[k]]["file"]) for k in PARTS if o.get(k)]
+        texts = [garments[o[k]]["description"] for k in ("top", "layer") if o.get(k)] + [bool(o.get("roll"))]
         sig = digest(Path(person_file), *files, texts, {k: cfg[k] for k in ("ingest", "render", "checks", "finish")}, *CODE)
         f = out_dir / o["id"] / "record.json"
         old = json.loads(f.read_text()) if f.exists() else {}
@@ -48,7 +48,7 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
         person = clean_person(person_file, cfg["render"]["canvas_scale"] if cfg["render"]["crops"] else 1, cfg, vision, Path(person_cache or cache / "ingest"))
         ready = {}
         for o, _ in todo:
-            for k in ("bottom", "top", "layer", "footwear"):
+            for k in PARTS:
                 if o.get(k) and o[k] not in ready:
                     g = garments[o[k]]
                     folder = clean_garment(g["file"], g["category"], cfg, vision, cache / "ingest")
@@ -61,9 +61,9 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
     for o, sig in todo:
         s = states[o["id"]]
         tries = [t for st in s["steps"] for t in st["tries"]]
-        rec = {"id": o["id"], "sig": sig, "status": "ok" if all(st["status"] == "ok" for st in s["steps"]) and not upscale_failed({"finish": done[o["id"]]}) else "partial",
+        rec = {"id": o["id"], "sig": sig, "status": "ok" if all(st["status"] in ("ok", "skipped") for st in s["steps"]) and not upscale_failed({"finish": done[o["id"]]}) else "partial",
                "outfit": o, "steps": s["steps"], "finish": done[o["id"]], "labels": str(s["labels"]), "person": str(person),
-               "garments": {k: str(ready[o[k]][0]) for k in ("bottom", "top", "layer", "footwear") if o.get(k)},
+               "garments": {k: str(ready[o[k]][0]) for k in PARTS if o.get(k)},
                "model_seconds": round(sum(t.get("infer_time_s", 0) for t in tries) + done[o["id"]].get("upscale_s", 0), 1),
                "peak_vram_gb": max([t.get("peak_vram_gb", 0) for t in tries] + [done[o["id"]].get("upscale_vram_gb", 0), helper_peak]),
                "batch_render_wall_s": round(wall, 1)}

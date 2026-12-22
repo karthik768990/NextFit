@@ -28,7 +28,7 @@ def vault(mode, path, data=b""):
 
 def problem(rec):
     for s in rec["steps"]:
-        if s["status"] != "ok":
+        if s["status"] not in ("ok", "skipped"):  # skipped: a touch such as the watch was left out
             return f"The {s['slot']} could not be drawn"
     return ""
 

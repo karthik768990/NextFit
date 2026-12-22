@@ -13,14 +13,15 @@ class WeekScreen extends ConsumerWidget {
     final week = ref.watch(weekProvider).value, today = day(ref.read(coreProvider).now());
     if (week == null) return const Center(child: CircularProgressIndicator());
     return ListView(padding: tabPadding, children: [
-      for (final (n, (date, genre, v)) in week.indexed) Padding(padding: const EdgeInsets.only(bottom: 14), child: Appear(n, child: _Day(date, genre, v, today))),
+      for (final (n, (date, genre, v, away)) in week.indexed) Padding(padding: const EdgeInsets.only(bottom: 14), child: Appear(n, child: _Day(date, genre, v, today, away: away))),
     ]);
   }
 }
 
 class _Day extends StatelessWidget {
-  const _Day(this.date, this.genre, this.v, this.today);
+  const _Day(this.date, this.genre, this.v, this.today, {this.away = false});
   final DateTime date, today;
+  final bool away;
   final Genre genre;
   final DayView? v;
   @override
@@ -53,7 +54,7 @@ class _Day extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 Swatch(genre, genreName(genre)),
                                 const SizedBox(height: 8),
-                                Text(v == null ? 'No outfit' : v.look.items.map((i) => i.name).join('\n'), style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+                                Text(v == null ? (away ? 'Away' : 'No outfit') : v.look.items.map((i) => i.name).join('\n'), style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
                                 if (v != null && v.row.status == 'notWorn') Text('Not worn: free again', style: t.textTheme.labelLarge?.copyWith(color: c.error)),
                                 if (v?.ironing case final iron? when !iron.done && v!.row.status == 'planned')
                                   Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Icon(Icons.iron_outlined, size: 18, color: c.primary), const SizedBox(width: 6), Expanded(child: Text('Needs ironing', style: t.textTheme.labelLarge?.copyWith(color: c.primary)))])),

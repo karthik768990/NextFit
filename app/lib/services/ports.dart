@@ -61,10 +61,11 @@ class Offline implements Exception {
 }
 
 class RenderRequest {
-  const RenderRequest(this.date, this.topId, this.bottomId, this.footwearId, this.layerId, this.replaces);
+  const RenderRequest(this.date, this.topId, this.bottomId, this.footwearId, this.layerId, this.replaces, {this.watchId});
   final String date, topId, bottomId, footwearId;
-  final String? layerId, replaces;
-  Map<String, dynamic> toJson() => {'date': date, 'topId': topId, 'bottomId': bottomId, 'footwearId': footwearId, 'layerId': ?layerId, 'replaces': ?replaces};
+  final String? layerId, replaces, watchId;
+  Map<String, dynamic> toJson() =>
+      {'date': date, 'topId': topId, 'bottomId': bottomId, 'footwearId': footwearId, 'layerId': ?layerId, 'watchId': ?watchId, 'replaces': ?replaces};
 }
 
 class JobInfo {

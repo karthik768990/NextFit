@@ -149,7 +149,12 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
                     toneSet = true;
                   })),
           const SizedBox(height: 8),
-          SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Needs ironing'), value: iron, onChanged: (v) => setState(() => iron = v)),
+          if (c?.slot != Slot.watch)
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Needs ironing'), value: iron, onChanged: (v) => setState(() => iron = v)),
+          if (c?.slot == Slot.watch)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('Light (silver) watches go with dark tops, dark (black) ones with light and medium tops. The tone above says which this one is.', style: t.bodyMedium)),
           if (c?.slot == Slot.top)
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Can be a layer'), subtitle: const Text('Worn open over a T-shirt'), value: canLayer, onChanged: (v) => setState(() => canLayer = v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('In use'), subtitle: const Text('Off: in the laundry, broken or out of season'), value: active, onChanged: (v) => setState(() => active = v)),
@@ -164,5 +169,5 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
 /// The words the server uses for each kind.
 const _words = {
   'shirt': 'button-up shirt with collar and front buttons', 'tshirt': 't-shirt', 'sweatshirt': 'crew-neck sweatshirt', 'hoodie': 'hoodie', 'cotton_pants': 'cotton trousers',
-  'jeans': 'jeans', 'cargo': 'cargo trousers', 'sneaker': 'sneakers', 'slipper': 'leather slippers', 'boots': 'boots', 'shoes': 'leather shoes',
+  'jeans': 'jeans', 'cargo': 'cargo trousers', 'sneaker': 'sneakers', 'slipper': 'leather slippers', 'boots': 'boots', 'shoes': 'leather shoes', 'watch': 'wristwatch',
 };

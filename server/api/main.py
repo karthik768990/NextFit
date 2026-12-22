@@ -246,6 +246,7 @@ class OutfitIn(BaseModel):
     bottomId: str
     footwearId: str
     layerId: str | None = None
+    watchId: str | None = None
     replaces: str | None = None
 
 
@@ -300,7 +301,8 @@ def render(req: RenderIn):
         if not body:
             raise HTTPException(409, "Upload your body photo first")
         for o in req.outfits:
-            wanted = {"top": o.topId, "bottom": o.bottomId, "footwear": o.footwearId, **({"layer": o.layerId} if o.layerId else {})}
+            wanted = {"top": o.topId, "bottom": o.bottomId, "footwear": o.footwearId, **({"layer": o.layerId} if o.layerId else {}),
+                      **({"watch": o.watchId} if o.watchId else {})}
             parts = {s: c.execute("SELECT * FROM items WHERE id=?", (good_id(i),)).fetchone() for s, i in wanted.items()}
             if lost := [wanted[s] for s, r in parts.items() if r is None]:
                 raise HTTPException(409, {"message": "The server does not have these items yet", "missing": lost})

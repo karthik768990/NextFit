@@ -177,6 +177,29 @@ void main() {
     await t.end(w);
   });
 
+  testWidgets('tapping an item of the outfit opens it, on Today and from the Week', (t) async {
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    final o = (await t.runAsync(() => w.core.outfitOn('2026-12-31')))!;
+    final bottom = (await t.runAsync(() => (w.db.select(w.db.items)..where((x) => x.id.equals(o.bottomId))).getSingle()))!;
+    await t.scrollUntilVisible(find.text(bottom.name), 200);
+    await t.drag(find.byType(Scrollable).first, const Offset(0, -250)); // out from under the navigation bar
+    await t.settle();
+    await t.tap(find.text(bottom.name));
+    await t.settle();
+    expect(find.text('Edit item'), findsOneWidget);
+    expect(find.widgetWithText(TextField, bottom.name), findsOneWidget);
+    await t.pageBack();
+    await t.settle();
+    await t.tab('Week');
+    await t.tap(find.text('Today, Thursday'));
+    await t.settle();
+    await t.scrollUntilVisible(find.text(bottom.name).last, 200, scrollable: find.byType(Scrollable).last);
+    await t.tap(find.text(bottom.name).last);
+    await t.settle();
+    expect(find.text('Edit item'), findsOneWidget);
+    await t.end(w);
+  });
+
   testWidgets('from 7 PM on Home shows tomorrow; Sunday is a day off', (t) async {
     var w = await t.start(DateTime(2026, 12, 29, 19));
     expect(find.text('Tomorrow'), findsOneWidget);
@@ -185,6 +208,23 @@ void main() {
     w = await t.start(DateTime(2027, 1, 2, 20));
     expect(find.text('It is your day off'), findsOneWidget);
     await t.shot('9_day_off');
+    await t.end(w);
+  });
+
+  testWidgets('away: Home says until when, Week says Away, and I\'m back plans the days again', (t) async {
+    final w = await t.start(DateTime(2026, 12, 29, 8));
+    await w.core.setAway(DateTime(2026, 12, 29), DateTime(2026, 12, 31));
+    await t.settle();
+    expect(find.textContaining('You are away until'), findsOneWidget);
+    expect(find.text('You are away'), findsOneWidget);
+    await t.shot('17_away');
+    await t.tab('Week');
+    expect(find.text('Away'), findsNWidgets(3));
+    await t.tab('Home');
+    await t.tap(find.text("I'm back"));
+    await t.settle();
+    expect(find.textContaining('You are away'), findsNothing);
+    expect((await w.core.weekOutfits(DateTime.utc(2026, 12, 28))).length, 6);
     await t.end(w);
   });
 

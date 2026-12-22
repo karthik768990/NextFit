@@ -84,8 +84,8 @@ class WardrobeScreen extends ConsumerWidget {
       ])
         if (n < want) '$n of $want $what',
     ];
-    final groups = {for (final s in [Slot.top, Slot.bottom, Slot.footwear]) s: rows.where((r) => cats[r.categoryId]!.slot == s).toList()};
-    const titles = {Slot.top: 'Tops', Slot.bottom: 'Pants', Slot.footwear: 'Footwear'};
+    final groups = {for (final s in [Slot.top, Slot.bottom, Slot.footwear, Slot.watch]) s: rows.where((r) => cats[r.categoryId]!.slot == s).toList()};
+    const titles = {Slot.top: 'Tops', Slot.bottom: 'Pants', Slot.footwear: 'Footwear', Slot.watch: 'Watches'};
     return CustomScrollView(slivers: [
       if (need.isNotEmpty)
         SliverPadding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), sliver: SliverToBoxAdapter(child: Notice('For a full week you still need more clothes. You have ${need.join(', ')}.', icon: Icons.checkroom))),
