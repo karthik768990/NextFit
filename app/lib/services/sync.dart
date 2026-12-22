@@ -41,6 +41,10 @@ class Sync {
       try {
         await _deletions();
         await _uploads();
+        if (await db.read('pictureVersion') != '$pictureVersion') {
+          await drawAgain(); // the server draws better now: this week's pictures once more
+          await db.write('pictureVersion', '$pictureVersion');
+        }
         await _submit();
         open = await _collect();
         await _tidy();
@@ -170,10 +174,23 @@ class Sync {
   }
 
   Future<void> _download(OutfitRow o) async {
-    final name = '${o.date}_${o.id}';
+    final name = '${o.date}_${o.id}_${o.jobId!.length > 8 ? o.jobId!.substring(0, 8) : o.jobId}'; // a new name for a new picture, so no screen shows the old one from its cache
     final image = await _save('renders', '$name.webp', await server.picture(o.jobId!, 'phone'));
     final thumb = await _save('thumbs', '$name.webp', await server.picture(o.jobId!, 'thumb'));
     await _outfit(o.id, OutfitsCompanion(renderStatus: const Value('done'), renderNote: const Value(''), renderPath: Value(image), thumbPath: Value(thumb)));
+    for (final old in [o.renderPath, o.thumbPath]) {
+      if (old != null && old != image && old != thumb && File(old).existsSync()) File(old).deleteSync();
+    }
+  }
+
+  /// Raised when the server draws noticeably better (1.6.3: rolled sleeves and the watch), so the coming days are drawn again once.
+  static const pictureVersion = 2;
+
+  /// The coming days of this week are drawn again with what the server can do now. The old pictures stay until the new ones are there.
+  Future<void> drawAgain() async {
+    await (db.update(db.outfits)
+          ..where((o) => o.date.isBiggerOrEqualValue(dayKey(core.now())) & o.status.equals('planned') & o.renderStatus.isIn(['done', 'failed'])))
+        .write(const OutfitsCompanion(renderStatus: Value('none'), renderNote: Value(''), jobId: Value(null)));
   }
 
   /// Fetches a picture again that was removed from the phone to save space.

@@ -71,6 +71,15 @@ class SettingsScreen extends ConsumerWidget {
                     if (s == null) throw const FormatException('Connect the server first.');
                     await s.backupNow();
                   }, done: 'Backed up.', busy: 'Backing up'))),
+          ListTile(
+              contentPadding: EdgeInsets.zero, title: const Text("Draw this week's pictures again"), subtitle: const Text('After a server update. The current pictures stay until the new ones are ready.'),
+              trailing: const Icon(Icons.brush_outlined),
+              onTap: () => act(context, () async {
+                    final s = await ref.read(syncProvider)();
+                    if (s == null) throw const FormatException('Connect the server first.');
+                    await s.drawAgain();
+                    await s.run();
+                  }, done: 'The pictures are being drawn again. This takes a few minutes each.', busy: 'Asking the server')),
           ListTile(contentPadding: EdgeInsets.zero, title: const Text('Restore from the server'), trailing: const Icon(Icons.cloud_download_outlined), onTap: () => restoreFromServer(context, ref)),
           ListTile(
               contentPadding: EdgeInsets.zero, title: const Text('Reset what the app learned about my taste'), trailing: const Icon(Icons.restart_alt),

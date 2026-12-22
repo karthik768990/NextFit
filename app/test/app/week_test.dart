@@ -160,6 +160,36 @@ void main() {
     expect((await w.db.select(w.db.items).get()).firstWhere((i) => i.id == 'shirt3').tone, 'light');
   });
 
+  test('after a server update the coming days are drawn again once, with the watch; the old picture stays until then', () async {
+    final w = await ready();
+    await w.until(at(27, 3));
+    await w.db.write('bodyUploaded', 'yes');
+    await w.db.write('pictureVersion', '1'); // a phone from before 1.6.3
+    await w.sync.run();
+    await w.sync.run();
+    expect(w.server.jobs.length, 6);
+    await w.db.write('pictureVersion', '1');
+    await w.add('Silver watch', 'watch', Tone.light);
+    await w.add('Black watch', 'watch', Tone.dark);
+    final before = {for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) o.date: o.renderPath!};
+    w.server.drawing = true;
+    await w.sync.run();
+    expect(w.server.jobs.length, 12, reason: 'every coming day once more');
+    expect(w.server.jobs.values.skip(6).every((r) => r.watchId != null), true);
+    for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) {
+      expect(o.renderPath, before[o.date], reason: 'the old picture shows while the new one is drawn');
+    }
+    w.server.drawing = false;
+    await w.sync.run();
+    for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) {
+      expect(o.renderPath, isNot(before[o.date]));
+      expect(File(o.renderPath!).existsSync(), true);
+      expect(File(before[o.date]!).existsSync(), false, reason: 'the old file is removed');
+    }
+    await w.sync.run();
+    expect(w.server.jobs.length, 12, reason: 'only once');
+  });
+
   test('one unreadable photo does not hold up the other clothes', () async {
     final w = await ready();
     await w.db.write('bodyUploaded', 'yes');
