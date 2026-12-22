@@ -9,7 +9,7 @@ from PIL import Image
 from .. import colour
 from ..checks.checks import best_try, check_step, dark_share
 from ..core import digest, log, read_rgb, run_model, save_png, write_json
-from . import extras
+from . import extras, rolled
 from . import regions as R
 
 SIZE = (768, 1024)
@@ -39,7 +39,7 @@ def render_step(slot, key, models, items, cfg, vision, work):
             square = slot == "shoe" and close
             person = save_png(R.cut(canvas, box, SHOE_SIZE if square else SIZE), it["dir"] / f"{key}_{model}_in.png")
             opening = None
-            job = {"person": str(person), "garments": [str(it["garment"] / "prepared.png")], "slot": "top" if slot == "layer" else slot}
+            job = {"person": str(person), "garments": [str(it.get("image") or it["garment"] / "prepared.png")], "slot": "top" if slot == "layer" else slot}
             if slot in ("top", "layer"):
                 job["description"] = it["description"]
             if slot == "layer":
@@ -141,7 +141,14 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
         for o in group:
             folder, info, description = garments[o[key]]
             s = state[o["id"]]
-            items.append({"name": o["id"], "canvas": s["canvas"], "labels": s["labels"], "dir": s["dir"], "garment": folder, "info": info, "description": description})
+            image = None
+            if o.get("roll") and r.get("roll_sleeves", True) and key == ("layer" if o.get("layer") else "top"):
+                # Sleeves rolled up in the shirt photo itself: the try-on model then draws the bare forearms.
+                image = s["dir"] / f"{key}_rolled_garment.png"
+                s["rolled"] = rolled.roll(folder, image)
+                image = image if s["rolled"] else None
+            items.append({"name": o["id"], "canvas": s["canvas"], "labels": s["labels"], "dir": s["dir"], "garment": folder, "info": info,
+                          "description": description, "image": image})
         for o, it, rec in zip(group, items, render_step(slot, key, models or r[f"{key}_models"], items, cfg, vision, work)):
             state[o["id"]].update(canvas=it["canvas"], labels=it["labels"])
             state[o["id"]]["steps"].append({**rec, "garment": o[key]})
