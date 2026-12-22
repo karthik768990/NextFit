@@ -279,7 +279,7 @@ def watch(group, state, garments, cfg, vision, work):
             t["watch_area"] = round(float((alpha > 0.5).sum() / width ** 2), 2)
             t["change_elsewhere"] = round(float(diff[alpha == 0].mean()), 2)
             t["problems"] = ["the hand or arm changed too"] if t["change_elsewhere"] > 12 else []
-            if not t["problems"] and (best is None or t["watch_area"] < best[0]["watch_area"]):  # OmniTry tends to draw it too big
+            if not t["problems"] and (best is None or t["change_elsewhere"] < best[0]["change_elsewhere"]):  # the cleanest try; picked the clearer watch in both tests
                 best = (t, after, alpha)
         if best is None:
             s["steps"].append({"slot": "watch", "status": "skipped", "note": "the watch did not come out right", "tries": tries, "garment": o["watch"]})

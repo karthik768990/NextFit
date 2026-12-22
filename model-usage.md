@@ -86,7 +86,7 @@ The worker frees enough GPU memory first: it waits, or briefly pauses other jobs
   - **Both:** the item's 768 × 1024 photo on white, and a fixed text, "replacing the shoe" or "trying on bracelet". 20 steps, guidance 30.
 - **Output:** the close-up with the shoes or the watch drawn in, at up to 1024 × 1024 pixels.
   - Shoes: the shoe area is pasted back.
-  - Watch: only the watch itself is pasted back: the part of the close-up that changed, joined into one piece near the wrist, with a soft edge. A try is rejected when no watch-sized change is found there, or when the hand or arm changed too (more than 12 of 255 on average). Of the tries that pass, the smaller watch is kept, because OmniTry tends to draw it too big.
+  - Watch: only the watch itself is pasted back: the part of the close-up that changed, joined into one piece near the wrist, with a soft edge. A try is rejected when no watch-sized change is found there, or when the hand or arm changed too (more than 12 of 255 on average). Of the tries that pass, the one that changed the rest of the close-up least is kept; in tests that was the clearer watch.
 - **Which watch:** the app picks it from the top that shows: the silver watch with a dark top, the black watch with a light or medium top ([app/lib/engine/rules.dart](app/lib/engine/rules.dart), `watchFor`).
 - **Code:** [omnitry.py](server/pipeline/render/runners/omnitry.py); the watch step is `watch()` in [server/pipeline/render/extras.py](server/pipeline/render/extras.py).
 
