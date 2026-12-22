@@ -58,8 +58,11 @@ class Lab {
 }
 
 class Item {
-  const Item({required this.id, required this.name, required this.category, required this.tone, required this.colour, this.canLayer = false, this.needsIroning = false, this.active = true});
+  const Item({required this.id, required this.name, required this.category, required this.tone, required this.colour, this.canLayer = false, this.needsIroning = false, this.active = true, this.description = ''});
   final String id, name;
+
+  /// The text for the picture, e.g. "a navy button-up shirt". Its colour word decides the item's shade.
+  final String description;
   final Category category;
   final Tone tone;
   final Lab colour;

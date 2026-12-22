@@ -53,7 +53,7 @@ class Core {
 
   static Item toItem(ItemRow r, Map<String, Category> cats) => Item(
       id: r.id, name: r.name, category: cats[r.categoryId] ?? defaultCategories.first, tone: byName(Tone.values, r.tone, Tone.medium),
-      colour: Lab(r.labL, r.labA, r.labB), canLayer: r.canLayer, needsIroning: r.needsIroning, active: r.active && !r.removed);
+      colour: Lab(r.labL, r.labA, r.labB), canLayer: r.canLayer, needsIroning: r.needsIroning, active: r.active && !r.removed, description: r.description);
 
   Future<List<Item>> items() async {
     final cats = await categories();
@@ -87,6 +87,15 @@ class Core {
         for (final r in await db.select(db.reserved).get())
           if (mondayOf(parseDay(r.fromDate)) == monday) ...[r.topId, r.bottomId],
       };
+
+  /// The outfits of the other days of a week, for the shade rule. Not worn counts as not worn.
+  Future<Map<DateTime, Look>> weekLooks(DateTime monday, {String? except}) async {
+    final all = {for (final i in await items()) i.id: i};
+    return {
+      for (final o in await weekOutfits(monday))
+        if (o.date != except && o.status != 'notWorn') parseDay(o.date): ?lookOf(o, all),
+    };
+  }
 
   Future<Planner> planner() async {
     final all = {for (final i in await items()) i.id: i};
@@ -163,7 +172,7 @@ class Core {
         if ((all[r.topId], all[r.bottomId], all[r.footwearId]) case (final t?, final b?, final f?)) parseDay(r.date): Look(t, b, f),
     };
     try {
-      final plan = p.planWeek(open, reserved: reserved, used: await used(monday));
+      final plan = p.planWeek(open, reserved: reserved, used: await used(monday), week: await weekLooks(monday));
       await db.transaction(() async {
         await db.into(db.weekPlans).insertOnConflictUpdate(WeekPlansCompanion.insert(weekStart: dayKey(monday), startGenre: genreOf(monday, p.anchorMonday)!.name, createdAt: now()));
         for (final d in plan) {
@@ -203,7 +212,7 @@ class Core {
     final (o, look) = await _today(date);
     final p = await planner(), monday = mondayOf(parseDay(date)), old = await _turnedDown(date);
     final plan = p.replan(parseDay(date), usedOtherDays: await used(monday, except: date), not: {o, ...old}.map(_key).toSet(),
-        layered: look.layer != null, reroll: old.length + 1, plannedTops: await _otherTops(monday, date, p));
+        layered: look.layer != null, reroll: old.length + 1, plannedTops: await _otherTops(monday, date, p), week: await weekLooks(monday, except: date));
     await db.transaction(() async {
       await _set(o, const OutfitsCompanion(status: Value('flagged')));
       await db.into(db.pairRatings).insertOnConflictUpdate(PairRatingsCompanion.insert(topId: o.topId, bottomId: o.bottomId, rating: -1));
@@ -221,13 +230,16 @@ class Core {
   /// Other clothes that can take one item's place, best first.
   Future<List<Look>> swapChoices(String date, String itemId) async {
     final (_, look) = await _today(date);
-    return (await planner()).swaps(parseDay(date), look, look.items.firstWhere((i) => i.id == itemId), usedOtherDays: await used(mondayOf(parseDay(date)), except: date));
+    final monday = mondayOf(parseDay(date));
+    return (await planner()).swaps(parseDay(date), look, look.items.firstWhere((i) => i.id == itemId),
+        usedOtherDays: await used(monday, except: date), week: await weekLooks(monday, except: date));
   }
 
   Future<void> swap(String date, String outId, Look to) async {
     final (o, look) = await _today(date);
     final genre = byName(Genre.values, o.genre, Genre.casual);
-    final broken = brokenRule(to, genre, used: await used(mondayOf(parseDay(date)), except: date), layered: to.layer != null);
+    final broken = brokenRule(to, genre, used: await used(mondayOf(parseDay(date)), except: date), layered: to.layer != null) ??
+        shadeClash(to, parseDay(date), await weekLooks(mondayOf(parseDay(date)), except: date));
     if (broken != null) throw NoOutfit(parseDay(date), broken);
     await db.transaction(() async {
       await _teach((t) => t.swapped(look, look.items.firstWhere((i) => i.id == outId)));
@@ -243,7 +255,8 @@ class Core {
     if (look.layer != null) throw NoOutfit(parseDay(date), 'This outfit already has a layer.');
     final p = await planner(), monday = mondayOf(parseDay(date));
     final to = p.nextWeekSameGenre(parseDay(date), taken: {for (final r in await db.select(db.reserved).get()) parseDay(r.date)});
-    final plan = p.replan(parseDay(date), usedOtherDays: {...await used(monday, except: date), look.top.id, look.bottom.id}, layered: true, plannedTops: await _otherTops(monday, date, p));
+    final plan = p.replan(parseDay(date), usedOtherDays: {...await used(monday, except: date), look.top.id, look.bottom.id}, layered: true,
+        plannedTops: await _otherTops(monday, date, p), week: await weekLooks(monday, except: date));
     await db.transaction(() async {
       await _set(o, const OutfitsCompanion(status: Value('moved')));
       await db.into(db.reserved).insertOnConflictUpdate(ReservedCompanion.insert(date: dayKey(to), fromDate: date, topId: o.topId, bottomId: o.bottomId, footwearId: o.footwearId));
@@ -265,11 +278,14 @@ class Core {
       final p = await planner(), monday = mondayOf(parseDay(o.date)), old = await _turnedDown(o.date);
       if (onlyBroken) {
         final look = lookOf(o, {for (final i in p.items) i.id: i});
-        if (look != null && brokenRule(look, byName(Genre.values, o.genre, Genre.casual), layered: o.layerId != null) == null) continue;
+        if (look != null && brokenRule(look, byName(Genre.values, o.genre, Genre.casual), layered: o.layerId != null) == null &&
+            shadeClash(look, parseDay(o.date), await weekLooks(monday, except: o.date)) == null) {
+          continue;
+        }
       }
       try {
         final plan = p.replan(parseDay(o.date), usedOtherDays: await used(monday, except: o.date), not: old.map(_key).toSet(), layered: o.layerId != null,
-            reroll: old.length + 1, plannedTops: await _otherTops(monday, o.date, p));
+            reroll: old.length + 1, plannedTops: await _otherTops(monday, o.date, p), week: await weekLooks(monday, except: o.date));
         await db.transaction(() async {
           await _set(o, const OutfitsCompanion(status: Value('flagged')));
           await _insert(plan, oldJob: o.jobId);

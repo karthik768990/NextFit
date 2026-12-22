@@ -153,20 +153,21 @@ class World {
     files.deleteSync(recursive: true);
   }
 
-  Future<void> add(String id, String cat, Tone tone, {bool layer = false}) async {
+  Future<void> add(String id, String cat, Tone tone, {bool layer = false, String colour = ''}) async {
     final c = defaultCategories.firstWhere((x) => x.id == cat), f = File('${files.path}/$id.jpg')..writeAsBytesSync(id.codeUnits);
     await core.saveItem(ItemsCompanion.insert(id: id, categoryId: cat, name: id, photoPath: f.path, tone: tone.name, toneOverridden: const Value(true), needsIroning: Value(c.needsIroning), canLayer: Value(layer),
-        labL: Value({Tone.dark: 20.0, Tone.medium: 50.0, Tone.light: 85.0}[tone]!)));
+        labL: Value({Tone.dark: 20.0, Tone.medium: 50.0, Tone.light: 85.0}[tone]!), description: Value(colour.isEmpty ? '' : 'a $colour $cat')));
   }
 
   /// Six tops, seven pants and shoes: enough for a week and one layered day.
   Future<void> wardrobe() async {
     await core.firstStart();
+    // Every top and every pair of pants in its own shade, so the shade rule never decides a test about something else.
     for (var i = 0; i < 4; i++) {
-      await add('shirt$i', 'shirt', i == 3 ? Tone.light : Tone.dark, layer: true);
-      await add('tee$i', 'tshirt', i == 0 ? Tone.light : Tone.dark);
-      await add('jean$i', i.isEven ? 'jeans' : 'cargo', i < 2 ? Tone.dark : Tone.light);
-      await add('chino$i', 'cotton_pants', i < 2 ? Tone.dark : Tone.light);
+      await add('shirt$i', 'shirt', i == 3 ? Tone.light : Tone.dark, layer: true, colour: ['navy', 'green', 'red', 'white'][i]);
+      await add('tee$i', 'tshirt', i == 0 ? Tone.light : Tone.dark, colour: ['yellow', 'black', 'blue', 'purple'][i]);
+      await add('jean$i', i.isEven ? 'jeans' : 'cargo', i < 2 ? Tone.dark : Tone.light, colour: ['black', 'blue', 'grey', 'beige'][i]);
+      await add('chino$i', 'cotton_pants', i < 2 ? Tone.dark : Tone.light, colour: ['brown', 'navy', 'green', 'white'][i]);
     }
     await add('white', 'sneaker', Tone.light);
     await add('black', 'sneaker', Tone.dark);

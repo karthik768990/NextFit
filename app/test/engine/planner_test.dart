@@ -13,15 +13,15 @@ Planner planner(List<Item> items, {Taste? taste, List<PastOutfit> history = cons
 
 /// Can the week be filled at all? Tries everything, so it can prove a "no".
 bool possible(List<Item> items, List<DateTime> days) {
-  bool go(int i, Set<String> used) {
+  bool go(int i, Set<String> used, Map<DateTime, Look> week) {
     if (i == days.length) return true;
     final seen = <String>{};
     for (final x in validLooks(items, genreOf(days[i], anchor)!, used: used)) {
-      if (seen.add('${x.top.id}|${x.bottom.id}') && go(i + 1, {...used, ...x.limitedIds})) return true;
+      if (seen.add('${x.top.id}|${x.bottom.id}') && shadeClash(x, days[i], week) == null && go(i + 1, {...used, ...x.limitedIds}, {...week, days[i]: x})) return true;
     }
     return false;
   }
-  return go(0, {});
+  return go(0, {}, {});
 }
 
 void main() {

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'models.dart';
 
 /// The genre of a day: classic and casual alternate from Monday to Saturday, and the first one flips every week. Null on Sunday.
@@ -82,4 +84,66 @@ Item? watchFor(Look look, Iterable<Item> items) {
   double light(Item i) => (2 - i.tone.index) * 1000 + i.colour.l;
   watches.sort((a, b) => light(a) != light(b) ? light(a).compareTo(light(b)) : a.id.compareTo(b.id));
   return dark ? watches.last : watches.first;
+}
+
+
+// ---------------------------------------------------------------- shades
+/// Colours that count as one shade: charcoal is grey, khaki is beige. The first colour word of the description wins, then the name's.
+const shadeWords = {
+  'black': 'black', 'grey': 'grey', 'gray': 'grey', 'charcoal': 'grey', 'ash': 'grey', 'silver': 'grey', 'slate': 'grey',
+  'white': 'white', 'cream': 'white', 'ivory': 'white', 'offwhite': 'white',
+  'beige': 'beige', 'biege': 'beige', 'khaki': 'beige', 'tan': 'beige', 'sand': 'beige', 'camel': 'beige', 'fawn': 'beige',
+  'brown': 'brown', 'chocolate': 'brown', 'coffee': 'brown', 'rust': 'brown',
+  'blue': 'blue', 'denim': 'blue', 'sky': 'blue', 'indigo': 'blue', 'cobalt': 'blue', 'azure': 'blue',
+  'navy': 'navy',
+  'green': 'green', 'olive': 'green', 'teal': 'green', 'mint': 'green', 'emerald': 'green', 'sage': 'green',
+  'red': 'red', 'burgundy': 'red', 'maroon': 'red', 'wine': 'red', 'crimson': 'red',
+  'pink': 'pink', 'peach': 'pink', 'rose': 'pink', 'salmon': 'pink',
+  'orange': 'orange',
+  'yellow': 'yellow', 'mustard': 'yellow',
+  'purple': 'purple', 'violet': 'purple', 'lavender': 'purple', 'lilac': 'purple', 'mauve': 'purple',
+};
+final _shades = Expando<String>();
+
+String shadeOf(Item i) => _shades[i] ??= _findShade(i);
+
+String _findShade(Item i) {
+  for (final text in [i.description, i.name]) {
+    for (final w in text.toLowerCase().replaceAll('off-white', 'offwhite').split(RegExp('[^a-z]+'))) {
+      if (shadeWords[w] case final s?) return s;
+    }
+  }
+  // No colour word: the colour measured on the photo.
+  final c = i.colour, chroma = sqrt(c.a * c.a + c.b * c.b), hue = (atan2(c.b, c.a) * 180 / pi) % 360;
+  if (chroma < 10) return c.l < 20 ? 'black' : c.l < 85 ? 'grey' : 'white';
+  if (hue >= 345 || hue < 20) return c.l > 65 ? 'pink' : 'red';
+  if (hue < 75) return chroma > 40 ? 'orange' : c.l < 45 ? 'brown' : 'beige';
+  if (hue < 105) return chroma > 30 ? 'yellow' : 'beige';
+  if (hue < 220) return 'green';
+  if (hue < 290) return c.l < 30 ? 'navy' : 'blue';
+  return 'purple';
+}
+
+/// Days between two wears of one shade: Monday, then Thursday at the earliest.
+const shadeGapDays = 3;
+
+List<Item> shaded(Look x) => [x.top, ?x.layer, x.bottom];
+String shadeGroup(Item i) => i.slot == Slot.bottom ? 'pants' : 'tops';
+
+/// Tops (and pants) of one shade: at most twice a week, with at least two whole days in between. [week] holds the other days.
+String? shadeClash(Look x, DateTime date, Map<DateTime, Look> week) {
+  final today = day(date), mine = shaded(x);
+  for (final (n, a) in mine.indexed) {
+    final s = shadeOf(a), g = shadeGroup(a);
+    if (mine.skip(n + 1).any((b) => shadeGroup(b) == g && shadeOf(b) == s)) return 'Two $s $g on one day';
+    final days = [
+      for (final MapEntry(key: d, value: l) in week.entries)
+        if (day(d) != today)
+          for (final b in shaded(l))
+            if (shadeGroup(b) == g && shadeOf(b) == s) day(d),
+    ];
+    if (days.length >= 2) return 'Already two $s $g this week';
+    if (days.any((d) => d.difference(today).inDays.abs() < shadeGapDays)) return '$s $g need two days in between';
+  }
+  return null;
 }

@@ -23,6 +23,9 @@ class NoOutfit implements Exception {
   String toString() => reason;
 }
 
+const shadesTooFew = 'Every free top or pair of pants left for this day is a shade already worn twice this week, or two days ago or less. '
+    'Add clothes in other shades.';
+
 class Planner {
   Planner({required this.items, required this.scorer, required this.anchorMonday, this.exploreEvery = 10});
   final List<Item> items;
@@ -34,14 +37,17 @@ class Planner {
 
   static int seedFor(DateTime d, [int reroll = 0]) => d.year * 10000 + d.month * 100 + d.day + reroll * 100000000;
 
-  /// Plans [days] together. [reserved] holds outfits moved here by layering; [used] what the rest of the week already takes.
-  List<DayPlan> planWeek(List<DateTime> days, {Map<DateTime, Look> reserved = const {}, Set<String> used = const {}, int reroll = 0}) {
+  /// Plans [days] together. [reserved] holds outfits moved here by layering; [used] what the rest of the week already takes,
+  /// [week] the outfits of its other days (for the shades).
+  List<DayPlan> planWeek(List<DateTime> days,
+      {Map<DateTime, Look> reserved = const {}, Set<String> used = const {}, Map<DateTime, Look> week = const {}, int reroll = 0}) {
     final open = [for (final d in days) if (genreOf(d, anchorMonday) != null) day(d)];
     final done = <DateTime, DayPlan>{};
     final taken = {...used};
+    Map<DateTime, Look> worn() => {...week, for (final p in done.values) p.date: p.look};
     for (final d in open) {
       final r = reserved[d], g = genreOf(d, anchorMonday)!;
-      if (r != null && isValid(r, g, taken, layered: r.layer != null)) {
+      if (r != null && isValid(r, g, taken, layered: r.layer != null) && shadeClash(r, d, worn()) == null) {
         done[d] = DayPlan(d, g, r, seedFor(d), 'Moved here from last week, when you asked for a layer.', reserved: true);
         taken.addAll(r.limitedIds);
       }
@@ -54,7 +60,7 @@ class Planner {
       if (choices[d] == 0) throw NoOutfit(d, whyEmpty(items, genreOf(d, anchorMonday)!, used: taken));
     }
     final order = [...rest]..sort((a, b) => choices[a] != choices[b] ? choices[a]!.compareTo(choices[b]!) : a.compareTo(b));
-    final blocked = _impossible(order, taken);
+    final blocked = _impossible(order, taken, worn());
     if (blocked != null) throw blocked;
     var steps = 0;
     DateTime deepest = order.first;
@@ -68,23 +74,47 @@ class Planner {
         deepest = d;
         atDeepest = used;
       }
-      final tops = [for (final p in done.values) p.look.layer ?? p.look.top];
+      final tops = [for (final p in done.values) p.look.layer ?? p.look.top], context = worn();
       for (final (look, exploring) in _ranked(d, g, used, tops, reroll)) {
+        if (shadeClash(look, d, context) != null) continue; // cheap: not counted as a search step
         if (++steps > 20000) return false;
         done[d] = DayPlan(d, g, look, seedFor(d, reroll), scorer.why(look, g, d, plannedTops: tops, exploring: exploring), exploring: exploring);
         final next = {...used, ...look.limitedIds};
-        if (_impossible(order.sublist(i + 1), next) == null && fill(i + 1, next)) return true;
+        if (_impossible(order.sublist(i + 1), next, worn()) == null && fill(i + 1, next)) return true;
         done.remove(d);
       }
       return false;
     }
-    if (!fill(0, taken)) throw NoOutfit(deepest, whyEmpty(items, genreOf(deepest, anchorMonday)!, used: atDeepest));
+    if (!fill(0, taken)) {
+      final g = genreOf(deepest, anchorMonday)!;
+      throw NoOutfit(deepest, validLooks(items, g, used: atDeepest).isEmpty ? whyEmpty(items, g, used: atDeepest) : shadesTooFew);
+    }
     return [for (final d in open) done[d]!];
   }
 
   /// Counts whether enough different tops and pants are left for the open days. Cheap, and it stops hopeless searches early.
-  NoOutfit? _impossible(List<DateTime> days, Set<String> used) {
+  NoOutfit? _impossible(List<DateTime> days, Set<String> used, [Map<DateTime, Look> worn = const {}]) {
     if (days.isEmpty) return null;
+    // Two of a shade at most: grey trousers count once for all grey ones.
+    for (final slot in [Slot.top, Slot.bottom]) {
+      final what = slot == Slot.top ? 'tops' : 'pants', had = <String, int>{}, free = <String, int>{};
+      for (final l in worn.values) {
+        for (final i in shaded(l)) {
+          if (shadeGroup(i) == what) had[shadeOf(i)] = (had[shadeOf(i)] ?? 0) + 1;
+        }
+      }
+      for (final i in items) {
+        if (i.active && i.slot == slot && !used.contains(i.id)) free[shadeOf(i)] = (free[shadeOf(i)] ?? 0) + 1;
+      }
+      final room = {for (final MapEntry(key: s, value: n) in free.entries) if (min(n, 2 - (had[s] ?? 0)) > 0) s: min(n, 2 - (had[s] ?? 0))};
+      final can = room.values.fold(0, (a, b) => a + b);
+      if (can < days.length) {
+        final sorted = [...days]..sort();
+        final list = (room.entries.toList()..sort((a, b) => b.value != a.value ? b.value.compareTo(a.value) : a.key.compareTo(b.key))).map((e) => '${e.key} ${e.value}').join(', ');
+        return NoOutfit(sorted[can], 'This needs ${days.length} more $what, at most two of a shade, but yours give only $can${list.isEmpty ? '' : ' ($list)'}. '
+            'Add $what in another shade.');
+      }
+    }
     for (final slot in [Slot.top, Slot.bottom]) {
       for (final set in [{Genre.classic}, {Genre.casual}, {Genre.classic, Genre.casual}]) {
         final need = [for (final d in days) if (set.contains(genreOf(d, anchorMonday))) d];
@@ -130,20 +160,22 @@ class Planner {
   }
 
   /// A new outfit for one day: after a flag, or with a layer. [not] are looks that were already turned down.
-  DayPlan replan(DateTime date, {required Set<String> usedOtherDays, Set<String> not = const {}, bool layered = false, int reroll = 1, List<Item> plannedTops = const []}) {
+  DayPlan replan(DateTime date,
+      {required Set<String> usedOtherDays, Set<String> not = const {}, bool layered = false, int reroll = 1, List<Item> plannedTops = const [], Map<DateTime, Look> week = const {}}) {
     final d = day(date), g = genreOf(d, anchorMonday);
     if (g == null) throw NoOutfit(d, 'Sunday is your day off.');
-    final r = _ranked(d, g, usedOtherDays, plannedTops, reroll, layered: layered, not: not);
+    final r = [for (final x in _ranked(d, g, usedOtherDays, plannedTops, reroll, layered: layered, not: not)) if (shadeClash(x.$1, d, week) == null) x];
     if (r.isEmpty) {
       final left = validLooks(items, g, used: usedOtherDays, layered: layered);
-      throw NoOutfit(d, left.isEmpty ? whyEmpty(items, g, used: usedOtherDays, layered: layered) : 'You have turned down every outfit that is still possible for this day.');
+      throw NoOutfit(d, left.isEmpty ? whyEmpty(items, g, used: usedOtherDays, layered: layered)
+          : left.every((x) => shadeClash(x, d, week) != null) ? shadesTooFew : 'You have turned down every outfit that is still possible for this day.');
     }
     final (look, exploring) = r.first;
     return DayPlan(d, g, look, seedFor(d, reroll), scorer.why(look, g, d, plannedTops: plannedTops, exploring: exploring), exploring: exploring);
   }
 
   /// Items that can take the place of [out] on that day without breaking a rule, best first.
-  List<Look> swaps(DateTime date, Look now, Item out, {required Set<String> usedOtherDays}) {
+  List<Look> swaps(DateTime date, Look now, Item out, {required Set<String> usedOtherDays, Map<DateTime, Look> week = const {}}) {
     final d = day(date), g = genreOf(d, anchorMonday)!;
     final looks = [
       for (final i in items)
@@ -151,7 +183,7 @@ class Planner {
           if (out.id == now.layer?.id) Look(now.top, now.bottom, now.footwear, layer: i)
           else if (i.slot == out.slot)
             Look(out.id == now.top.id ? i : now.top, out.id == now.bottom.id ? i : now.bottom, out.id == now.footwear.id ? i : now.footwear, layer: now.layer),
-    ].where((x) => isValid(x, g, usedOtherDays, layered: now.layer != null)).toList();
+    ].where((x) => isValid(x, g, usedOtherDays, layered: now.layer != null) && shadeClash(x, d, week) == null).toList();
     looks.sort((a, b) => scorer.score(b, g, d).compareTo(scorer.score(a, g, d)));
     return looks;
   }

@@ -46,8 +46,11 @@ def along(arm, f):
 def band(shape, arm, f0, f1, wide):
     """A thick line along the arm from f0 to f1 (shares of shoulder -> wrist)."""
     m = np.zeros(shape, np.uint8)
-    a, b = along(arm, f0), along(arm, f1)
-    cv2.line(m, tuple(int(v) for v in a), tuple(int(v) for v in b), 1, max(1, int(arm["width"] * wide)))
+    out = np.array([arm["width"] * 0.18 * {"left": 1, "right": -1}.get(arm["side"], 0), 0.0])  # a sleeve reaches further out than the arm inside it
+    a, b = along(arm, f0) + out, along(arm, f1) + out
+    d = (b - a) / max(1e-6, np.linalg.norm(b - a))
+    side = np.array([-d[1], d[0]]) * arm["width"] * wide / 2  # square ends: a round cap would reach into the body of the shirt
+    cv2.fillConvexPoly(m, np.round([a - side, a + side, b + side, b - side]).astype(np.int32), 1)
     return m > 0
 
 
@@ -58,11 +61,11 @@ def bare_share(labels, arm, f0=FOLD + 0.08, f1=0.97):
     return skin / max(1, skin + cloth)
 
 
-def roll_mask(labels, rolled):
-    """From a little above the fold down to the wrist; the hands stay, except where the cuff meets them."""
+def roll_mask(labels, rolled, f0, f1, wide):
+    """A band along each arm from f0 to f1; the hands stay, except where a cuff may meet them."""
     m, wrists = np.zeros(labels.shape, bool), np.zeros(labels.shape, bool)
     for a in rolled:
-        m |= band(labels.shape, a, FOLD - 0.07, 1.03, 1.6)
+        m |= band(labels.shape, a, f0, f1, wide)
         wrists |= band(labels.shape, a, 0.97, 1.03, 3)
     return (m & ~(R.has(labels, ("hands",)) & ~wrists)).astype(np.uint8)
 
@@ -72,60 +75,122 @@ def feather(mask, px):
     return np.clip(cv2.GaussianBlur(m.astype(np.float32), (0, 0), max(1.0, px / 2)), 0, 1)
 
 
+def underpaint(now, labels, rolled, mask):
+    """The close-up with bare forearms roughly painted in: the band filled from around it, then a forearm in the colour of the hands."""
+    hands = R.has(labels, ("hands",))
+    if hands.sum() < 50:
+        return None
+    out = cv2.inpaint(now, mask, 9, cv2.INPAINT_TELEA)
+    skin = np.median(now[hands], axis=0)
+    for a in rolled:
+        arm = band(labels.shape, {**a, "side": None}, FOLD + 0.03, 1.0, 0.72)  # the forearm inside the sleeve: not shifted outward
+        d = cv2.distanceTransform(arm.astype(np.uint8), cv2.DIST_L2, 5)
+        shade = 0.8 + 0.2 * np.clip(d / max(1.0, d.max()), 0, 1)  # darker towards the edges, so it reads as round
+        out[arm] = np.clip(skin * shade[arm, None], 0, 255).astype(np.uint8)
+    return out
+
+
+def _fill(views, tag, mask_of, prompt_of, seeds, cfg, vision, work, init_of=None, strength=1.0):
+    """One FLUX Fill round on each view's close-up ("now", SIZE). Returns {view: [(try record, close-up, its labels)]}.
+
+    init_of(view, mask) may give a picture to start from instead of "now" (used with strength below 1)."""
+    jobs = []
+    for n, v in views.items():
+        m = mask_of(v)
+        start = init_of(v, m) if init_of else None
+        person = save_png(v["now"] if start is None else start, v["dir"] / f"{tag}_in.png")
+        mask = save_png(m * 255, v["dir"] / f"{tag}_mask.png")
+        jobs += [{"person": str(person), "garments": [str(person)], "slot": "sleeves", "mask": str(mask), "description": prompt_of(v), "seed": x, "item": n,
+                  **({"strength": strength} if start is not None else {})} for x in seeds]
+    out = {n: [] for n in views}
+    for job, result in zip(jobs, run_model("flux_fill", jobs, cfg, work)):
+        t = {"pass": tag, "seed": job["seed"]}
+        v = views[job["item"]]
+        v["tries"].append(t)
+        if result is None:
+            t["problems"] = ["model failed"]
+            continue
+        t.update(infer_time_s=result[1]["infer_time_s"], peak_vram_gb=result[1]["peak_vram_gb_nvidiasmi"])
+        after = cv2.resize(read_rgb(result[0]), SIZE, interpolation=cv2.INTER_LANCZOS4)
+        seg = v["dir"] / f"{tag}_{job['seed']}_labels.png"
+        vision("parse", image=save_png(after, v["dir"] / f"{tag}_{job['seed']}.png"), out=seg)
+        out[job["item"]].append((t, after, cv2.resize(np.asarray(Image.open(seg)), SIZE, interpolation=cv2.INTER_NEAREST)))
+    return out
+
+
 def sleeves(group, state, cfg, vision, work):
-    """group: [(outfit, description of the shirt that shows)]. Long sleeves of a button-up shirt are rolled up to just below the elbow."""
+    """group: [(outfit, description of the shirt that shows)]. Long sleeves of a button-up shirt are rolled up to just below the elbow.
+
+    Two small jobs instead of one large: first the forearms below the fold become bare skin, then a folded cuff is drawn around
+    the fold. Asked for both at once, FLUX often drew the cuff at the wrist and kept the forearm covered. Even on its own, from
+    a blank mask it kept redrawing sleeve, so the forearms are underpainted in the colour of the hands and FLUX refines that."""
     seeds = cfg["render"]["seeds"][:cfg["render"].get("extra_best_of", 2)]
-    jobs, views = [], {}
+    views = {}
     for n, (o, text) in enumerate(group):
         s = state[o["id"]]
         canvas, labels = read_rgb(s["canvas"]), np.asarray(Image.open(s["labels"]))
-        long_ = [a for a in arms(labels) if bare_share(labels, a) < 0.3]
+        long_ = [a for a in arms(labels) if bare_share(labels, a) < 0.6]  # a long sleeve measures 0.2-0.35 from the cuff and the hand edge
         if not long_:
             s["steps"].append({"slot": "sleeves", "status": "skipped", "note": "the sleeves are already short"})
             continue
         box = R.box_for("top", labels, True)
-        mask = R.cut(roll_mask(labels, long_) * 255, box, SIZE, nearest=True)
-        person = save_png(R.cut(canvas, box, SIZE), s["dir"] / "sleeves_in.png")
-        mfile = save_png(mask, s["dir"] / "sleeves_mask.png")
-        prompt = (f"photo of a man wearing {text}, both sleeves neatly rolled up to just below the elbows with a folded cuff, "
-                  "bare forearms and wrists, natural skin, same light")
-        views[n] = (canvas, labels, box, long_)
-        jobs += [{"person": str(person), "garments": [str(person)], "slot": "sleeves", "mask": str(mfile), "description": prompt, "seed": x, "item": n}
-                 for x in seeds]
-    outputs = run_model("flux_fill", jobs, cfg, work) if jobs else []
-    for n, (canvas, labels, box, long_) in views.items():
-        o, s = group[n][0], state[group[n][0]["id"]]
+        scale = np.array([SIZE[0] / (box[2] - box[0]), SIZE[1] / (box[3] - box[1])])
+        local = [{**a, "shoulder": (a["shoulder"] - box[:2]) * scale, "wrist": (a["wrist"] - box[:2]) * scale, "width": a["width"] * scale[0]} for a in long_]
+        views[n] = {"o": o, "text": text, "canvas": canvas, "box": box, "arms": local, "dir": s["dir"], "tries": [],
+                    "now": R.cut(canvas, box, SIZE), "labels": R.cut(labels, box, SIZE, nearest=True)}
+    if not views:
+        return
+
+    def bare(v, new):
+        return min(bare_share(new, a) for a in v["arms"])
+
+    def kept(v, new):
+        return min(1 - bare_share(new, a, 0.25, FOLD - 0.1) for a in v["arms"])
+
+    # 1. Bare forearms below the fold.
+    first = _fill(views, "forearms", lambda v: roll_mask(v["labels"], v["arms"], FOLD + 0.03, 1.03, 1.25),
+                  lambda v: f"photo of a man wearing {v['text']} with the sleeves pushed up, bare forearms and wrists, natural skin, same light",
+                  seeds, cfg, vision, work, init_of=lambda v, m: underpaint(v["now"], v["labels"], v["arms"], m), strength=0.85)
+    for n, results in first.items():
+        good = []
+        for t, after, new in results:
+            t["bare"] = round(bare(views[n], new), 3)
+            t["problems"] = ["forearm still covered"] if t["bare"] < 0.5 else []
+            if not t["problems"]:
+                good.append((t["bare"], after, new))
+        if good:
+            views[n].update(zip(("score", "now", "labels"), max(good, key=lambda g: g[0])))
+            views[n]["ok"] = True
+    # 2. The rolled cuff around the fold.
+    second = {n: v for n, v in views.items() if v.get("ok")}
+    if second:
+        done = _fill(second, "cuff", lambda v: roll_mask(v["labels"], v["arms"], FOLD - 0.08, FOLD + 0.07, 1.4),
+                     lambda v: f"photo of a man wearing {v['text']}, the sleeves neatly rolled up to just below the elbows with a thick folded cuff, "
+                               "bare forearms, same fabric and pattern", seeds, cfg, vision, work)
+        for n, results in done.items():
+            best = None
+            for t, after, new in results:
+                t["bare"], t["sleeve_kept"] = round(bare(views[n], new), 3), round(kept(views[n], new), 3)
+                t["problems"] = [p for p, bad in (("forearm covered again", t["bare"] < 0.45), ("upper sleeve lost", t["sleeve_kept"] < 0.6)) if bad]
+                if not t["problems"] and (best is None or t["bare"] > best[0]["bare"]):
+                    best = (t, after)
+            views[n]["final"] = best
+    for v in views.values():
+        o, s = v["o"], state[v["o"]["id"]]
+        if not v.get("final"):
+            s["steps"].append({"slot": "sleeves", "status": "skipped", "note": "the rolled sleeves did not look right", "tries": v["tries"]})
+            log(f"SKIP {o['id']} sleeves: {[(t['pass'], t.get('problems')) for t in v['tries']]}")
+            continue
+        canvas, box = v["canvas"], v["box"]
         before = R.cut(canvas, box)
         wh = (before.shape[1], before.shape[0])
-        alpha = feather(R.cut(roll_mask(labels, long_), box, nearest=True) > 0, max(3, wh[0] // 150))
-        best, tries = None, []
-        for job, result in zip(jobs, outputs):
-            if job["item"] != n:
-                continue
-            t = {"model": "flux_fill", "seed": job["seed"]}
-            tries.append(t)
-            if result is None:
-                t["problems"] = ["model failed"]
-                continue
-            after = cv2.resize(read_rgb(result[0]), wh, interpolation=cv2.INTER_LANCZOS4)
-            t["infer_time_s"], t["peak_vram_gb"] = result[1]["infer_time_s"], result[1]["peak_vram_gb_nvidiasmi"]
-            seg = s["dir"] / f"sleeves_{job['seed']}_labels.png"
-            vision("parse", image=save_png(after, s["dir"] / f"sleeves_{job['seed']}.png"), out=seg)
-            new = cv2.resize(np.asarray(Image.open(seg)), wh, interpolation=cv2.INTER_NEAREST)
-            local = [{**a, "shoulder": (a["shoulder"] - box[:2]), "wrist": (a["wrist"] - box[:2])} for a in long_]
-            t["bare"] = round(min(bare_share(new, a) for a in local), 3)
-            t["sleeve_kept"] = round(min(1 - bare_share(new, a, 0.25, FOLD - 0.1) for a in local), 3)
-            t["problems"] = [p for p, bad in (("forearm still covered", t["bare"] < 0.45), ("upper sleeve lost", t["sleeve_kept"] < 0.6)) if bad]
-            if not t["problems"] and (best is None or t["bare"] > best[0]["bare"]):
-                best = (t, after)
-        if best is None:
-            s["steps"].append({"slot": "sleeves", "status": "skipped", "note": "the rolled sleeves did not look right", "tries": tries})
-            log(f"SKIP {o['id']} sleeves: {[t.get('problems') for t in tries]}")
-            continue
-        out = save_png(R.put(canvas, best[1], box, alpha), s["dir"] / "sleeves.png")
+        whole = roll_mask(R.cut(np.asarray(Image.open(s["labels"])), box, SIZE, nearest=True), v["arms"], FOLD - 0.08, 1.03, 1.4)
+        alpha = feather(cv2.resize(whole, wh, interpolation=cv2.INTER_NEAREST) > 0, max(3, wh[0] // 150))
+        after = cv2.resize(v["final"][1], wh, interpolation=cv2.INTER_LANCZOS4)
+        out = save_png(R.put(canvas, after, box, alpha), s["dir"] / "sleeves.png")
         vision("parse", image=out, out=s["dir"] / "sleeves_labels.png")
         s.update(canvas=out, labels=s["dir"] / "sleeves_labels.png")
-        s["steps"].append({"slot": "sleeves", "status": "ok", "model": "flux_fill", "seed": best[0]["seed"], "bare": best[0]["bare"], "tries": tries})
+        s["steps"].append({"slot": "sleeves", "status": "ok", "model": "flux_fill", "seed": v["final"][0]["seed"], "bare": v["final"][0]["bare"], "tries": v["tries"]})
 
 
 def watch(group, state, garments, cfg, vision, work):
