@@ -32,4 +32,4 @@ def infer(pipe, person, garments, slot, seed):
 
 
 if __name__ == "__main__":
-    main(load, infer, ["sleeves"], STEPS)
+    main(load, infer, ["sleeves", "watch"], STEPS)

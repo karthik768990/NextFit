@@ -15,7 +15,7 @@ KEEP_STEP_DAYS = 14
 MIN_FREE_DISK_GB = float(os.environ.get("NEXTFIT_MIN_DISK_GB", 20))
 
 # Bump when a change in the render pipeline should make old pictures out of date.
-RENDER_VERSION = 5  # 2: rolled sleeves and the watch; 3: sleeves drawn over a skin underpaint; 4: watch on a wrist close-up; 5: the cleanest watch try, not the smallest
+RENDER_VERSION = 6  # 2: rolled sleeves and the watch; 3: sleeves drawn over a skin underpaint; 4: watch on a wrist close-up; 5: the cleanest watch try, not the smallest; 6: the real watch photo wrapped round the wrist, blended by FLUX
 SLOTS = ("bottom", "top", "layer", "footwear", "watch")
 APP_DIR = DATA / "app"  # the newest NextFit APK and latest.json, written by deploy/publish_app.py
 
