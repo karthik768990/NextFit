@@ -21,10 +21,10 @@ The phone app uses no AI models. Planning, the rules, the watch choice, learning
 | **Draw the trousers** | **FastFit**; FASHN VTON v1.5 if it fails | Second step | 8 GB |
 | **Draw the top and the open layer** | **IDM-VTON** | Third (and fourth) step | 20 GB |
 | **Roll the shirt sleeves up to below the elbow** | **FLUX.1-Fill-dev** on its own | After the clothes, button-up shirts only | 27 GB |
-| **Put the watch on the left wrist** | **OmniTry**, bracelet mode | Last drawing step, when you own watches | 27 GB |
+| **Put the watch on the left wrist** | **Insert Anything** (FLUX.1-Fill-dev + FLUX.1-Redux-dev + Insert Anything LoRA) | Last drawing step, when you own watches | 27 GB |
 | Finer enlargement (optional, off by default) | Stable Diffusion x4 upscaler | Finishing, only with `finish.upscale: quality` | 14 GB |
 
-The order of one outfit is: shoes → trousers → top → layer → rolled sleeves → watch → your own face and hair pasted back (no model) → enlarged ×2. The shoes come first so the trouser hem can be drawn over them. Each drawing step makes 3 tries (seeds 123, 42 and 2026, set in [server/config/pipeline.yaml](server/config/pipeline.yaml)) and keeps the best. The rolled sleeves and the watch make 2 tries each.
+The order of one outfit is: shoes → trousers → top → layer → rolled sleeves → watch → your own face and hair pasted back (no model) → enlarged ×2. The shoes come first so the trouser hem can be drawn over them. Each drawing step makes 3 tries (seeds 123, 42 and 2026, set in [server/config/pipeline.yaml](server/config/pipeline.yaml)) and keeps the best. The rolled sleeves make 2 tries. The watch makes 1 try (seed 2026), and seeds 123 and 42 only when that one fails.
 
 If a check fails on the rolled sleeves or the watch, the outfit is kept without that touch; it never fails the whole picture.
 
@@ -78,17 +78,30 @@ All of these run in one long-lived helper, [server/pipeline/vision_worker.py](se
 
 The worker frees enough GPU memory first: it waits, or briefly pauses other jobs with the admin's pause command (28 GB per batch).
 
-#### OmniTry (FLUX.1-Fill-dev + OmniTry LoRA): shoes and watch
-- **Purpose:** put an object on a person without a mask. NextFit uses it for the shoes and, in its "trying on bracelet" mode, for the watch. OmniTry has no watch mode, and a metal-link watch sits on the wrist like a bracelet.
+#### OmniTry (FLUX.1-Fill-dev + OmniTry LoRA): shoes
+- **Purpose:** put an object on a person without a mask. NextFit uses it for the shoes. (It drew the watch until version 6 of the pictures; see Insert Anything below for why it no longer does.)
+- **Input:** an 896 × 896 close-up around the feet, the shoes' 768 × 1024 photo on white, and a fixed text, "replacing the shoe". 20 steps, guidance 30.
+- **Output:** the close-up with the shoes drawn in, at up to 1024 × 1024 pixels; the shoe area is pasted back.
+- **Code:** [omnitry.py](server/pipeline/render/runners/omnitry.py).
+
+#### Insert Anything (FLUX.1-Fill-dev + FLUX.1-Redux-dev + Insert Anything LoRA): the watch
+- **Purpose:** draw your own watch, copied from its photo, on the left wrist, worn: the band goes round and behind the wrist.
+- **Why this model:**
+  - OmniTry invented each watch: melted links, the dial colours swapped, a different size every seed.
+  - A copy of the watch photo bent round the wrist by hand floated in front of the arm.
+  - In a side-by-side test (2 outfits × 2 watches × 4 seeds) Insert Anything gave the right watch in 16 of 16 tries, against 9 of 16 for OmniTry.
 - **Input:**
-  - **Shoes:** an 896 × 896 close-up around the feet.
-  - **Watch:** a 1024 × 1024 close-up of the left wrist: a square about five wrists wide around it, with the hand and the lower forearm. On the whole upper body the wrist was only some 75 pixels wide and the watch came out as a smear.
-  - **Both:** the item's 768 × 1024 photo on white, and a fixed text, "replacing the shoe" or "trying on bracelet". 20 steps, guidance 30.
-- **Output:** the close-up with the shoes or the watch drawn in, at up to 1024 × 1024 pixels.
-  - Shoes: the shoe area is pasted back.
-  - Watch: only the watch itself is pasted back: the part of the close-up that changed, joined into one piece near the wrist, with a soft edge. A try is rejected when no watch-sized change is found there, or when the hand or arm changed too (more than 12 of 255 on average). Of the tries that pass, the one that changed the rest of the close-up least is kept; in tests that was the clearer watch.
+  - A 1024 × 1024 close-up of the left wrist: a square about five wrists wide around it, with the hand and the lower forearm.
+  - A mask over the **whole wrist**, with background on both sides: about 1.1 wrist widths along the arm and 1.7 across. The model draws the wrist again with the watch on it. A mask the shape of a watch only lets it lay one on top.
+  - The watch's cut-out photo. Redux reads it; the LoRA copies it into the masked area (the reference and the picture go in side by side, as in the project's own `inference.py`). 50 steps.
+- **Output:** the close-up with the watch on. Only the masked wrist area goes back into the picture, with a soft edge.
+- **Seeds and checks:**
+  - One try, with seed 2026. In all four tests it gave the watch turned with the wrist (an oval dial, the band curving round), which looked worn. The other seeds often faced the camera flat, like the product photo.
+  - A try is rejected when no watch is found on the wrist, or when it looks too little like your watch photo (DINOv2 likeness below 0.45; the right watch scored 0.49–0.69, the melted OmniTry ones 0.07–0.30).
+  - Only then are seeds 123 and 42 tried, and the first good one is kept.
 - **Which watch:** the app picks it from the top that shows: the silver watch with a dark top, the black watch with a light or medium top ([app/lib/engine/rules.dart](app/lib/engine/rules.dart), `watchFor`).
-- **Code:** [omnitry.py](server/pipeline/render/runners/omnitry.py); the watch step is `watch()` in [server/pipeline/render/extras.py](server/pipeline/render/extras.py).
+- **Code:** [insert_anything.py](server/pipeline/render/runners/insert_anything.py); the wrist finder is [wrist.py](server/pipeline/render/wrist.py), and the watch step is `watch()` in [server/pipeline/render/extras.py](server/pipeline/render/extras.py).
+- **Licence:** the Insert Anything LoRA and code are MIT. FLUX.1-Redux-dev, like FLUX.1-Fill-dev, allows non-commercial use only.
 
 #### FastFit: trousers (and a fallback for shoes)
 - **Purpose:** draw the trousers, keeping their folds and seams.
@@ -129,4 +142,4 @@ The worker frees enough GPU memory first: it waits, or briefly pauses other jobs
 
 ## Licences
 
-IDM-VTON, FastFit and FLUX.1-Fill-dev (used by OmniTry and by the rolled sleeves) allow **non-commercial use only**. The full table is in the [README](README.md#licences).
+IDM-VTON, FastFit, FLUX.1-Fill-dev (used by OmniTry, the rolled sleeves and the watch) and FLUX.1-Redux-dev (the watch) allow **non-commercial use only**. The full table is in the [README](README.md#licences).

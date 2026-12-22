@@ -66,7 +66,7 @@ Order: **OmniTry** (footwear; FastFit is the fallback) → **FastFit** (trousers
 Then two finishing touches, each kept out of the picture (step status `skipped`) when its checks fail, never failing the outfit:
 
 - **Rolled sleeves**: on a button-up shirt (kind "shirt" in the app), FLUX.1-Fill-dev rolls the sleeves up in two passes: bare forearms first (from a rough underpaint in the colour of the hands), then a folded cuff near the elbow. Tries that keep the forearm covered are dropped, and the shirt then keeps its full sleeves. Shirts whose sleeves are already short are left alone. `render.roll_sleeves: false` turns it off.
-- **Watch**: the watch the app chose (a silver one with a dark top, a black one with a light or medium top) is put on the left wrist by OmniTry's bracelet mode, drawn on a 1024-pixel close-up of the wrist; only the watch itself is pasted back. `render.watch: false` turns it off.
+- **Watch**: the watch the app chose (a silver one with a dark top, a black one with a light or medium top) is drawn on the left wrist by Insert Anything, copied from the watch's own photo, on a 1024-pixel close-up of the wrist with a mask over the whole wrist; only that area is pasted back. `render.watch: false` turns it off.
 
 IDM-VTON can drop small details such as a chest pocket. Naming them in the item's description is the way to ask for them (still being tested), for example "a navy button-up shirt with collar, front buttons and a patch pocket on the left chest".
 
@@ -116,14 +116,14 @@ An interrupted stage continues when you run the same command again. `render` acc
 
 ## Licences
 
-**IDM-VTON, FastFit and FLUX.1-Fill-dev (which OmniTry needs) are licensed for non-commercial use.** Commercial use of this chain needs permission or different models. FASHN v1.5 is Apache-2.0, but the human parser the pipeline uses has NVIDIA's separate SegFormer licence, which needs checking before commercial use.
+**IDM-VTON, FastFit, FLUX.1-Fill-dev (which OmniTry and Insert Anything need) and FLUX.1-Redux-dev (Insert Anything) are licensed for non-commercial use.** Commercial use of this chain needs permission or different models. FASHN v1.5 is Apache-2.0, but the human parser the pipeline uses has NVIDIA's separate SegFormer licence, which needs checking before commercial use.
 
 | Helper | Licence |
 |---|---|
-| BiRefNet_HR, BiRefNet_lite, FashionCLIP | MIT |
+| BiRefNet_HR, BiRefNet_lite, FashionCLIP, Insert Anything (LoRA and code) | MIT |
 | DINOv2-base, FBCNN | Apache-2.0 |
 | Stable Diffusion x4 upscaler | OpenRAIL++-M |
 
-Code commits are in `server/models/sources.lock`. Weight revisions and checksums are in `weights.lock.json`, `vision/vision.lock.json` and `sd-x4-upscaler/lock.json`, all under `server/models/`.
+Code commits are in `server/models/sources.lock`. Weight revisions and checksums are in `weights.lock.json`, `vision/vision.lock.json`, `sd-x4-upscaler/lock.json` and `insert-anything/weights/*/lock.json` (downloaded by `download_insert_anything.py`), all under `server/models/`.
 
 Test images are CC BY, CC BY-SA or CC0, plus photos supplied by the project owner. `validation/dataset/manifest.csv` gives the source, author and licence of each one.

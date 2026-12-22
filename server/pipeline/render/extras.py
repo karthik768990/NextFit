@@ -203,7 +203,7 @@ def sleeves(group, state, cfg, vision, work):
         s["steps"].append({"slot": "sleeves", "status": "ok", "model": "flux_fill", "seed": v["final"][0]["seed"], "bare": v["final"][0]["bare"], "tries": v["tries"]})
 
 
-WRIST = 1024  # the wrist close-up OmniTry draws on
+WRIST = 1024  # the wrist close-up the watch is drawn on
 
 
 def wrist_box(arm):
@@ -214,70 +214,107 @@ def wrist_box(arm):
     return np.array([x0, y0, x0 + side, y0 + side]), c - (x0, y0)
 
 
-BLEND = 0.35        # FLUX strength on the pasted watch: light and shadow only; at 0.5 it began to redraw the dial
-REDRAWN = 13        # mean change on the blurred watch (0-255) above which FLUX made a different watch; 0.35 gave 8-10, 0.5 gave 14-15
+def watch_mask(before, after, centre, width):
+    """Only the watch: what changed, joined up, around the wrist. 0-1 floats; None when no watch-sized change is there."""
+    diff = np.abs(after.astype(np.int16) - before).mean(2)
+    near = np.zeros(diff.shape, np.uint8)
+    cv2.circle(near, tuple(int(v) for v in centre), int(width * 1.3), 1, -1)
+    m = ((diff > 18) & (near > 0)).astype(np.uint8)
+    k = max(3, int(width * 0.06))
+    m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, R.disk(k // 2)), cv2.MORPH_CLOSE, R.disk(k * 2))
+    n, comp, stats, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    m = (comp == big).astype(np.uint8)
+    holes = m.copy()
+    cv2.floodFill(holes, None, (0, 0), 1)
+    m |= 1 - holes  # the dial is one piece, even where it kept the colour of the skin
+    area = m.sum() / width ** 2
+    if not 0.12 < area < 2.5:
+        return None
+    return feather(cv2.dilate(m, R.disk(k)) > 0, k)
+
+
+WATCH_SEEDS = [[2026], [123, 42]]  # one try; the others only when it fails. 2026 gave the watch turned with the wrist in all four tests (owner's pick)
+SAME_WATCH = 0.45  # likeness to the owner's watch photo below which the try is another watch (Insert Anything gave 0.49-0.69, OmniTry's melted ones 0.07-0.30)
+
+
+def wrist_area(labels, width):
+    """The whole wrist with background on both sides (0/1): the model draws the wrist again with the watch on it, so the
+    band goes behind the arm. A mask the shape of a watch only lets it lay one on top, which looks pasted on."""
+    w = wrist.find(labels)
+    if w is None:
+        return None, None
+    along = np.array([np.sin(w["tilt"]), np.cos(w["tilt"])])
+    across = np.array([along[1], -along[0]])
+    a, b = 0.55 * w["width"], 0.85 * w["width"]
+    c = w["centre"] + along * 0.1 * w["width"]
+    m = np.zeros(labels.shape, np.uint8)
+    cv2.fillConvexPoly(m, np.round([c - along * a - across * b, c - along * a + across * b, c + along * a + across * b, c + along * a - across * b]).astype(np.int32), 1)
+    return m, w
 
 
 def watch(group, state, garments, cfg, vision, work):
-    """group: outfits with a "watch". The owner's own watch photo is wrapped round the left wrist of a close-up
-    (wrist.wrap), then FLUX Fill blends it in at low strength. Only the watch and a thin rim round it are taken over.
+    """group: outfits with a "watch". Insert Anything (FLUX Fill + Redux + its LoRA) draws the owner's watch from its photo
+    onto a close-up of the left wrist, inside a mask over the whole wrist; only that area goes back into the picture.
 
-    OmniTry, used before, drew the watch anew each time: melted links, swapped dial colours, a different size per seed."""
-    seeds = cfg["render"]["seeds"][:cfg["render"].get("extra_best_of", 2)]
-    jobs, views = [], {}
+    Before: OmniTry invented each watch (melted links, swapped dial colours); a pasted, bent copy of the photo floated in
+    front of the arm. Insert Anything copies the watch and draws it worn."""
+    views = {}
     for n, o in enumerate(group):
         s = state[o["id"]]
         canvas, labels = read_rgb(s["canvas"]), np.asarray(Image.open(s["labels"]))
         arm = next((a for a in arms(labels) if a["side"] == WATCH_ON), None)
-        folder, _, text = garments[o["watch"]]
-        put = None
+        m = None
         if arm is not None:
             box, _ = wrist_box(arm)
-            close = R.cut(canvas, box, (WRIST, WRIST))
-            vision("parse", image=save_png(close, s["dir"] / "watch_in.png"), out=s["dir"] / "watch_in_labels.png")
-            put = wrist.wrap(close, np.asarray(Image.open(s["dir"] / "watch_in_labels.png")), folder / "clean.png", 1 if WATCH_ON == "left" else -1)
-        if put is None:
+            close = save_png(R.cut(canvas, box, (WRIST, WRIST)), s["dir"] / "watch_in.png")
+            vision("parse", image=close, out=s["dir"] / "watch_in_labels.png")
+            m, w = wrist_area(np.asarray(Image.open(s["dir"] / "watch_in_labels.png")), arm["width"])
+        if m is None:
             s["steps"].append({"slot": "watch", "status": "skipped", "note": "no wrist found", "garment": o["watch"]})
             continue
-        pasted, alpha = put
-        person = save_png(pasted, s["dir"] / "watch_paste.png")
-        rim = cv2.dilate((alpha > 0.08).astype(np.uint8), R.disk(7))
-        mask = save_png(rim * 255, s["dir"] / "watch_mask.png")
-        views[n] = (canvas, box, pasted, alpha, rim, folder)
-        prompt = f"photo of a man's wrist wearing a {text}, realistic, natural soft light, sharp detail"
-        jobs += [{"person": str(person), "garments": [str(person)], "slot": "watch", "mask": str(mask), "description": prompt,
-                  "strength": BLEND, "seed": x, "item": n} for x in seeds]
-    outputs = run_model("flux_fill", jobs, cfg, work) if jobs else []
-    for n, (canvas, box, pasted, alpha, rim, folder) in views.items():
-        o = group[n]
-        s = state[o["id"]]
-        inside = alpha > 0.5
-        ys, xs = np.where(inside)
-        best, tries = None, []
-        for job, result in zip(jobs, outputs):
-            if job["item"] != n:
-                continue
-            t = {"model": "flux_fill", "seed": job["seed"]}
-            tries.append(t)
+        views[n] = {"canvas": canvas, "box": box, "close": close, "before": read_rgb(close), "area": m, "wrist": w,
+                    "mask": save_png(m * 255, s["dir"] / "watch_area.png"), "folder": garments[o["watch"]][0], "tries": [], "best": None}
+    for seeds in WATCH_SEEDS:
+        todo = [n for n, v in views.items() if v["best"] is None]
+        if not todo:
+            break
+        jobs = [{"person": str(views[n]["close"]), "garments": [str(views[n]["folder"] / "clean.png")], "ref_rgba": str(views[n]["folder"] / "clean.png"),
+                 "mask": str(views[n]["mask"]), "slot": "watch", "seed": x, "item": n} for n in todo for x in seeds]
+        for job, result in zip(jobs, run_model("insert_anything", jobs, cfg, work)):
+            v, s = views[job["item"]], state[group[job["item"]]["id"]]
+            t = {"model": "insert_anything", "seed": job["seed"]}
+            v["tries"].append(t)
             if result is None:
                 t["problems"] = ["model failed"]
                 continue
-            after = cv2.resize(read_rgb(result[0]), (WRIST, WRIST), interpolation=cv2.INTER_LANCZOS4)
-            save_png(after, s["dir"] / f"watch_{job['seed']}.png")
             t["infer_time_s"], t["peak_vram_gb"] = result[1]["infer_time_s"], result[1]["peak_vram_gb_nvidiasmi"]
-            blur = [cv2.GaussianBlur(a.astype(np.float32), (0, 0), 4) for a in (after, pasted)]
-            t["redrawn"] = round(float(np.abs(blur[0] - blur[1])[inside].mean()), 1)
-            crop = np.where(inside[..., None], after, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)
-            t["similarity"] = vision("similarity", reference=folder / "reference.png", images=[save_png(crop, s["dir"] / f"watch_{job['seed']}_crop.png")])["scores"][0]
-            t["problems"] = ["the watch was redrawn"] if t["redrawn"] > REDRAWN else []
-            if not t["problems"] and (best is None or t["similarity"] > best[0]["similarity"]):  # the try most like the owner's photo
-                best = (t, after)
-        if best is None:
-            s["steps"].append({"slot": "watch", "status": "skipped", "note": "the watch did not come out right", "tries": tries, "garment": o["watch"]})
-            log(f"SKIP {o['id']} watch: {[t.get('problems') for t in tries]}")
+            raw = cv2.resize(read_rgb(result[0]), (WRIST, WRIST), interpolation=cv2.INTER_LANCZOS4)
+            alpha = feather(cv2.dilate(v["area"], np.ones((15, 15), np.uint8)) > 0, 8)[..., None]
+            after = (raw * alpha + v["before"] * (1 - alpha)).astype(np.uint8)
+            save_png(after, s["dir"] / f"watch_{job['seed']}.png")
+            found = watch_mask(v["before"], after, v["wrist"]["centre"], 2 * v["wrist"]["width"])
+            if found is None:
+                t["problems"] = ["no watch on the wrist"]
+                continue
+            inside = found > 0.5
+            ys, xs = np.where(inside)
+            crop = save_png(np.where(inside[..., None], after, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8), s["dir"] / f"watch_{job['seed']}_crop.png")
+            t["similarity"] = vision("similarity", reference=v["folder"] / "reference.png", images=[crop])["scores"][0]
+            t["problems"] = ["not the same watch"] if t["similarity"] < SAME_WATCH else []
+            if not t["problems"] and v["best"] is None:  # the first good try, in seed order
+                v["best"] = (t, after, alpha[..., 0])
+    for n, v in views.items():
+        o = group[n]
+        s = state[o["id"]]
+        if v["best"] is None:
+            s["steps"].append({"slot": "watch", "status": "skipped", "note": "the watch did not come out right", "tries": v["tries"], "garment": o["watch"]})
+            log(f"SKIP {o['id']} watch: {[t.get('problems') for t in v['tries']]}")
             continue
-        wh = (int(box[2] - box[0]), int(box[3] - box[1]))
-        back = cv2.resize(feather(rim > 0, 4), wh, interpolation=cv2.INTER_LINEAR)
-        out = save_png(R.put(canvas, cv2.resize(best[1], wh, interpolation=cv2.INTER_AREA), box, back), s["dir"] / "watch.png")
+        t, after, alpha = v["best"]
+        wh = (int(v["box"][2] - v["box"][0]), int(v["box"][3] - v["box"][1]))
+        out = save_png(R.put(v["canvas"], cv2.resize(after, wh, interpolation=cv2.INTER_AREA), v["box"], cv2.resize(alpha, wh, interpolation=cv2.INTER_LINEAR)), s["dir"] / "watch.png")
         s["canvas"] = out  # the labels stay: a watch changes no garment
-        s["steps"].append({"slot": "watch", "status": "ok", "model": "flux_fill", "seed": best[0]["seed"], "garment": o["watch"], "tries": tries})
+        s["steps"].append({"slot": "watch", "status": "ok", "model": "insert_anything", "seed": t["seed"], "similarity": t["similarity"], "garment": o["watch"], "tries": v["tries"]})
