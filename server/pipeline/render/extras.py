@@ -5,7 +5,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from ..core import log, read_rgb, run_model, save_png
+from .. import models as M
+from ..core import log, read_rgb, save_png
 from . import regions as R
 from . import wrist
 
@@ -104,16 +105,15 @@ def _fill(views, tag, mask_of, prompt_of, seeds, cfg, vision, work, init_of=None
     """One FLUX Fill round on each view's close-up ("now", SIZE). Returns {view: [(try record, close-up, its labels)]}.
 
     init_of(view, mask) may give a picture to start from instead of "now" (used with strength below 1)."""
-    jobs = []
+    jobs, painter = [], M.inpainter(cfg)
     for n, v in views.items():
         m = mask_of(v)
         start = init_of(v, m) if init_of else None
         person = save_png(v["now"] if start is None else start, v["dir"] / f"{tag}_in.png")
         mask = save_png(m * 255, v["dir"] / f"{tag}_mask.png")
-        jobs += [{"person": str(person), "garments": [str(person)], "slot": "sleeves", "mask": str(mask), "description": prompt_of(v), "seed": x, "item": n,
-                  **({"strength": strength} if start is not None else {})} for x in seeds]
+        jobs += painter.jobs(person, mask, prompt_of(v), seeds, n, strength=strength if start is not None else None)
     out = {n: [] for n in views}
-    for job, result in zip(jobs, run_model("flux_fill", jobs, cfg, work)):
+    for job, result in zip(jobs, painter.run(jobs, cfg, work)):
         t = {"pass": tag, "seed": job["seed"]}
         v = views[job["item"]]
         v["tries"].append(t)
@@ -200,7 +200,7 @@ def sleeves(group, state, cfg, vision, work):
         out = save_png(R.put(canvas, after, box, alpha), s["dir"] / "sleeves.png")
         vision("parse", image=out, out=s["dir"] / "sleeves_labels.png")
         s.update(canvas=out, labels=s["dir"] / "sleeves_labels.png")
-        s["steps"].append({"slot": "sleeves", "status": "ok", "model": "flux_fill", "seed": v["final"][0]["seed"], "bare": v["final"][0]["bare"], "tries": v["tries"]})
+        s["steps"].append({"slot": "sleeves", "status": "ok", "model": M.inpainter(cfg).name, "seed": v["final"][0]["seed"], "bare": v["final"][0]["bare"], "tries": v["tries"]})
 
 
 WRIST = 1024  # the wrist close-up the watch is drawn on
@@ -261,7 +261,7 @@ def watch(group, state, garments, cfg, vision, work):
 
     Before: OmniTry invented each watch (melted links, swapped dial colours); a pasted, bent copy of the photo floated in
     front of the arm. Insert Anything copies the watch and draws it worn."""
-    views = {}
+    views, drawer = {}, M.watch_drawer(cfg)
     for n, o in enumerate(group):
         s = state[o["id"]]
         canvas, labels = read_rgb(s["canvas"]), np.asarray(Image.open(s["labels"]))
@@ -281,11 +281,10 @@ def watch(group, state, garments, cfg, vision, work):
         todo = [n for n, v in views.items() if v["best"] is None]
         if not todo:
             break
-        jobs = [{"person": str(views[n]["close"]), "garments": [str(views[n]["folder"] / "clean.png")], "ref_rgba": str(views[n]["folder"] / "clean.png"),
-                 "mask": str(views[n]["mask"]), "slot": "watch", "seed": x, "item": n} for n in todo for x in seeds]
-        for job, result in zip(jobs, run_model("insert_anything", jobs, cfg, work)):
+        jobs = [j for n in todo for j in drawer.jobs(views[n]["close"], views[n]["folder"] / "clean.png", views[n]["mask"], seeds, n)]
+        for job, result in zip(jobs, drawer.run(jobs, cfg, work)):
             v, s = views[job["item"]], state[group[job["item"]]["id"]]
-            t = {"model": "insert_anything", "seed": job["seed"]}
+            t = {"model": drawer.name, "seed": job["seed"]}
             v["tries"].append(t)
             if result is None:
                 t["problems"] = ["model failed"]
@@ -317,4 +316,4 @@ def watch(group, state, garments, cfg, vision, work):
         wh = (int(v["box"][2] - v["box"][0]), int(v["box"][3] - v["box"][1]))
         out = save_png(R.put(v["canvas"], cv2.resize(after, wh, interpolation=cv2.INTER_AREA), v["box"], cv2.resize(alpha, wh, interpolation=cv2.INTER_LINEAR)), s["dir"] / "watch.png")
         s["canvas"] = out  # the labels stay: a watch changes no garment
-        s["steps"].append({"slot": "watch", "status": "ok", "model": "insert_anything", "seed": t["seed"], "similarity": t["similarity"], "garment": o["watch"], "tries": v["tries"]})
+        s["steps"].append({"slot": "watch", "status": "ok", "model": drawer.name, "seed": t["seed"], "similarity": t["similarity"], "garment": o["watch"], "tries": v["tries"]})

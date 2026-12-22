@@ -7,7 +7,8 @@ import cv2
 import numpy as np
 from PIL import Image
 
-from ..core import read_rgb, run_model, save_png
+from .. import models as M
+from ..core import read_rgb, save_png
 from ..render.regions import disk, has
 
 
@@ -49,8 +50,8 @@ def finish(states, person, cfg, vision, out_dir, work):
             if f["face_paste_back"]:  # the face comes from the photo, so there is no need to redraw it
                 mask[cv2.dilate(has(labels, ("face", "hair")).astype(np.uint8), disk(4)) > 0] = 0
             m = save_png(mask, Path(out_dir) / o / "steps" / "upscale_mask.png")
-            jobs.append({"person": str(ready[o]), "garments": [str(m)], "slot": "person", "seed": 42})
-        for o, res in zip(names, run_model("sd_upscale", jobs, cfg, work)):
+            jobs += M.upscaler(cfg).jobs(ready[o], m)
+        for o, res in zip(names, M.upscaler(cfg).run(jobs, cfg, work)):
             if res is None:  # never lose an outfit to the optional step
                 d = Path(out_dir) / o / "steps"
                 vision("upscale", image=ready[o], out=d / "upscaled.png", scale=2)

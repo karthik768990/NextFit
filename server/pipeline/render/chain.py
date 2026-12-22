@@ -8,23 +8,26 @@ from PIL import Image
 
 from .. import colour
 from ..checks.checks import best_try, check_step, dark_share
-from ..core import digest, log, read_rgb, run_model, save_png, write_json
+from .. import models as M
+from ..core import digest, log, read_rgb, save_png, write_json
 from . import extras, rolled
 from . import regions as R
 
 SIZE = (768, 1024)
 SHOE_SIZE = (896, 896)  # same pixel count as 768x1024, so the same speed
-SLOTS = {"bottom": ("bottom", None), "top": ("top", ["idm"]), "layer": ("layer", ["idm"]), "footwear": ("shoe", None)}
+SLOTS = {"bottom": "bottom", "top": "top", "layer": "layer", "footwear": "shoe"}  # the drawers for each are in render.<key>_models
 PARTS = ("bottom", "top", "layer", "footwear", "watch")
 
 
-def render_step(slot, key, models, items, cfg, vision, work):
-    """items: dicts with canvas, labels (paths), garment (ingest folder), dir, description. Returns one record per item."""
+def render_step(slot, key, drawers, items, cfg, vision, work):
+    """drawers: GarmentDrawer adapters, the first draws and the others are fallbacks.
+    items: dicts with canvas, labels (paths), garment (ingest folder), dir, description. Returns one record per item."""
     r = cfg["render"]
-    rounds = [(models[0], r["seeds"][:r["best_of"]])] + [(models[0], [s]) for s in r["extra_seeds"]] + [(m, r["seeds"][:1]) for m in models[1:]]
+    rounds = [(drawers[0], r["seeds"][:r["best_of"]])] + [(drawers[0], [s]) for s in r["extra_seeds"]] + [(d, r["seeds"][:1]) for d in drawers[1:]]
     records = [{"slot": key, "status": "failed", "tries": []} for _ in items]
     open_items = list(range(len(items)))
-    for number, (model, seeds) in enumerate(rounds):
+    for number, (drawer, seeds) in enumerate(rounds):
+        model = drawer.name
         if not open_items:
             break
         if number:
@@ -33,21 +36,19 @@ def render_step(slot, key, models, items, cfg, vision, work):
         for i in open_items:
             it = items[i]
             canvas, labels = read_rgb(it["canvas"]), np.asarray(Image.open(it["labels"]))
-            # For shoes, FastFit needs to see the whole body to find the feet.
-            close = r["crops"] and not (slot == "shoe" and model == "fastfit")
+            # Some shoe drawers need to see the whole body to find the feet.
+            close = r["crops"] and not (slot == "shoe" and drawer.sees_whole_body)
             box = R.box_for(slot, labels, close)
             square = slot == "shoe" and close
             person = save_png(R.cut(canvas, box, SHOE_SIZE if square else SIZE), it["dir"] / f"{key}_{model}_in.png")
-            opening = None
-            job = {"person": str(person), "garments": [str(it.get("image") or it["garment"] / "prepared.png")], "slot": "top" if slot == "layer" else slot}
-            if slot in ("top", "layer"):
-                job["description"] = it["description"]
+            opening = keep = None
             if slot == "layer":
                 opening = R.cut(R.layer_opening(labels, r["layer_open_width"]), box, nearest=True)
-                job["keep_mask"] = str(save_png(cv2.resize(opening, SIZE, interpolation=cv2.INTER_NEAREST), it["dir"] / "layer_open.png"))
+                keep = save_png(cv2.resize(opening, SIZE, interpolation=cv2.INTER_NEAREST), it["dir"] / "layer_open.png")
             views[i] = (canvas, labels, box, opening)
-            jobs += [{**job, "seed": s, "item": i} for s in seeds]
-        outputs = run_model(model, jobs, cfg, work)
+            jobs += drawer.jobs(person, it.get("image") or it["garment"] / "prepared.png", "top" if slot == "layer" else slot, seeds, i,
+                                description=it["description"] if slot in ("top", "layer") else None, keep_mask=keep)
+        outputs = drawer.run(jobs, cfg, work)
         still_open = []
         for i in open_items:
             canvas, labels, box, opening = views[i]
@@ -74,7 +75,7 @@ def render_step(slot, key, models, items, cfg, vision, work):
                 wh = (before.shape[1], before.shape[0])
                 new = cv2.resize(np.asarray(Image.open(seg)), wh, interpolation=cv2.INTER_NEAREST)
                 after = cv2.resize(raw, wh, interpolation=cv2.INTER_AREA if raw.shape[1] > wh[0] else cv2.INTER_LANCZOS4)
-                if r["paste_back"] and slot == "bottom" and model == "fashn":  # only FASHN redraws the hem of the top
+                if r["paste_back"] and slot == "bottom" and drawer.redraws_hem:  # e.g. FASHN redraws the hem of the top
                     after, new = R.remove_false_hem(after, old, new)
                 view_old = old
                 if r["paste_back"] and slot == "shoe":
@@ -115,7 +116,7 @@ def render_step(slot, key, models, items, cfg, vision, work):
             out = save_png(best[3], it["dir"] / f"{key}.png")
             vision("parse", image=out, out=it["dir"] / f"{key}_labels.png")
             it["canvas"], it["labels"] = out, it["dir"] / f"{key}_labels.png"
-            rec.update(status="ok", model=model, seed=best[2], fallback=model != models[0], retries=number, box=box,
+            rec.update(status="ok", model=model, seed=best[2], fallback=drawer is not drawers[0], retries=number, box=box,
                        **{k: best[4].get(k) for k in ("similarity", "dark", "delta_e_raw", "colour", "change_inside", "change_outside", "drift_outside")})
         open_items = still_open
     for i in open_items:
@@ -133,7 +134,7 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
         shutil.copy2(person / "canvas.png", d / "start.png")
         state[o["id"]] = {"canvas": d / "start.png", "labels": person / "labels.png", "dir": d, "steps": []}
     for key in r["order"]:
-        slot, models = SLOTS[key]
+        slot = SLOTS[key]
         group = [o for o in outfits if o.get(key)]
         if not group:
             continue
@@ -149,7 +150,7 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
                 image = image if s["rolled"] else None
             items.append({"name": o["id"], "canvas": s["canvas"], "labels": s["labels"], "dir": s["dir"], "garment": folder, "info": info,
                           "description": description, "image": image})
-        for o, it, rec in zip(group, items, render_step(slot, key, models or r[f"{key}_models"], items, cfg, vision, work)):
+        for o, it, rec in zip(group, items, render_step(slot, key, M.garment_drawers(r[f"{key}_models"]), items, cfg, vision, work)):
             state[o["id"]].update(canvas=it["canvas"], labels=it["labels"])
             state[o["id"]]["steps"].append({**rec, "garment": o[key]})
     if r.get("roll_sleeves", True):

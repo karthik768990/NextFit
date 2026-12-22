@@ -135,7 +135,9 @@ flowchart TB
   CHAIN -->|call| EXTRAS[render/extras.py: sleeves, watch]
   EXTRAS -->|call| WRIST[render/wrist.py: wrist finder]
   RUN -->|call| FINISH[finish/finish.py: face back, upscale]
-  CHAIN & EXTRAS & FINISH -->|call run_model by name| CORE[core.py: run_model, cache, Vision]
+  CHAIN & EXTRAS & FINISH -->|interface: GarmentDrawer, Inpainter, WatchDrawer, Upscaler| MODELSPY[models.py: one adapter per model,<br/>chosen in config/pipeline.yaml]
+  MODELSPY -->|call run_model| CORE[core.py: run_model, cache, Vision]
+  CHAIN & EXTRAS -->|pipe| VW
   CORE -->|subprocess+json| RUNNERS
   CORE -->|pipe| VW[vision_worker.py: parse, cut-out, similarity, classify, upscale]
   subgraph RUNNERS["render/runners/ (one process per model per batch, common.py harness)"]
@@ -151,19 +153,21 @@ flowchart TB
 
 Order of one outfit: footwear → bottom → top → layer → sleeves → watch → face and hair back → ×2 upscale.
 
-| Model (`MODELS` in core.py) | Runner | Env | GPU GB |
-|---|---|---|---|
-| `omnitry` | omnitry.py | omnitry | 27 |
-| `fastfit` | fastfit.py | fastfit | 8 |
-| `fashn` | fashn_vton_masked.py (+ fashn_vton.py) | fashn-vton | 8 |
-| `idm` | idm_vton.py | idm-vton | 20 |
-| `flux_fill` | flux_fill.py | omnitry | 27 |
-| `insert_anything` | insert_anything.py | omnitry | 27 |
-| `sd_upscale` | sd_upscale.py | omnitry | 14 |
+| Model (`MODELS` in core.py) | Adapter in models.py | Job (interface) | Chosen by | Runner | Env | GPU GB |
+|---|---|---|---|---|---|---|
+| `omnitry` | OmniTry | GarmentDrawer | `render.footwear_models` | omnitry.py | omnitry | 27 |
+| `fastfit` | FastFit | GarmentDrawer | `render.bottom_models`, shoe fallback | fastfit.py | fastfit | 8 |
+| `fashn` | FashnVton | GarmentDrawer | `render.bottom_models` (fallback) | fashn_vton_masked.py (+ fashn_vton.py) | fashn-vton | 8 |
+| `idm` | IdmVton | GarmentDrawer | `render.top_models`, `render.layer_models` | idm_vton.py | idm-vton | 20 |
+| `flux_fill` | FluxFill | Inpainter | `models.inpaint` | flux_fill.py | omnitry | 27 |
+| `insert_anything` | InsertAnything | WatchDrawer | `models.watch` | insert_anything.py | omnitry | 27 |
+| `sd_upscale` | SdUpscale | Upscaler | `models.upscale` | sd_upscale.py | omnitry | 14 |
+
+To swap a model: add a runner file, an entry in `MODELS`, an adapter class for its job in models.py, and name it in the config. No call site changes. Differences between models that the steps need are flags on the adapter (`sees_whole_body`, `redraws_hem`, `reads_text`), not tests on the model's name.
 
 | Join | What breaks it | What happens then |
 |---|---|---|
-| Steps → `run_model("idm", …)` (`call` by name) | Each call site builds the model's job by hand (`leg_margin`, `description`, `strength`, `mask`) | Swapping a model means editing the call sites. Plan step 2 puts an interface per job here |
+| Steps → models.py (`interface`) | An adapter builds different job fields than before | The cache key changes and every picture is drawn again. `tests/test_models.py` pins the job fields of every adapter |
 | `run_model` cache key | It includes the runner file's digest | Any edit to a runner redraws every picture that used it (seen on 22 Dec: the sleeves ran again) |
 | `run_model` → GPU | Someone else takes memory after the batch started | Waits up to 15 min (`wait_for_vram_min`), then the step fails; the batch retries later |
 | Runner process | Crash, hang, out of memory | Killed after `load_timeout_s` + `job_timeout_s` per image; one retry; then the step fails |
@@ -182,7 +186,7 @@ Order of one outfit: footwear → bottom → top → layer → sleeves → watch
 ## Known weak spots
 
 1. Fixed on 23 Dec: two worker notes named an old restore command; all now say `sudo /usr/local/sbin/nextfit-gpu restore`.
-2. Model calls by name, with job dicts built at each call site (plan step 2).
+2. Fixed on 23 Dec: steps call models through one interface per job (`pipeline/models.py`), chosen in the config.
 3. Runner edits invalidate the cache for every picture that runner made.
 4. `cards.dart` and the reminder test call Android and the HTTP client directly.
 5. A server drawing change needs an app release (`pictureVersion`) to redraw old pictures.

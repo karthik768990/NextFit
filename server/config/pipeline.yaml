@@ -19,7 +19,13 @@ render:
   order: [footwear, bottom, top, layer]   # shoes first, so the trouser hem is drawn to fit the new shoes
   bottom_models: [fastfit, fashn]   # FastFit keeps folds and seams; FASHN draws smooth, plastic-looking cloth
   footwear_models: [omnitry, fastfit]
+  top_models: [idm]               # the first model draws; the others are fallbacks (pipeline/models.py)
+  layer_models: [idm]
   layer_open_width: 0.30    # share of the torso left open so the inner top stays visible
+models:                     # which model does each job; adapters in pipeline/models.py
+  inpaint: flux_fill        # rolled sleeves
+  watch: insert_anything
+  upscale: sd_upscale       # only with finish.upscale: quality
 checks:
   min_change: 4.0           # mean change (0-255) inside the garment, else "not applied"
   min_area: 0.35            # new garment area relative to the old one
