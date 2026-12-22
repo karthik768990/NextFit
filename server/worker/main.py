@@ -67,6 +67,11 @@ def pick(c):
     return chosen, len(shoes)
 
 
+def pause_running():
+    """True while a GPU pause runs (ours, or a test render's). The memory it freed is not free: the paused job must get it back."""
+    return subprocess.run(["pgrep", "-f", "/usr/local/sbin/gpupreempt"], capture_output=True).returncode == 0
+
+
 def pause_left_over():
     """True when an earlier pause was never undone. Tries to undo it."""
     if not PAUSE_STATE.exists():
@@ -127,14 +132,18 @@ def do_batch(chosen, shoes):
     outfits = sum(r["kind"] == "outfit" for r, _ in chosen)
     need, minutes, free = NEED_GB["shoes" if shoes else "outfits"], limit_minutes(shoes, outfits), free_gb()
     marks, link = ",".join("?" * len(ids)), None
+    # A pause first: what looks free during one belongs to the job that is paused (22 Dec: a batch started in it, and the paused job
+    # could not be put back).
+    if pause_running():
+        return wait(ids, folder, "Another drawing has the GPU paused for now")
+    if pause_left_over():
+        with db.connect() as c:
+            db.note(c, "pause", "Another user's GPU job is still paused. Run: sudo /usr/local/sbin/nextfit-gpu restore")
+        return wait(ids, folder, "An earlier pause of another job has not been undone")
     if free >= need:
         cmd = [str(SERVER / "worker/run_batch.sh"), batch]
     elif not os.access(GPU_COMMAND, os.X_OK):
         return wait(ids, folder, f"The GPU is busy ({free:.0f} of {need} GB free) and pausing other jobs is not set up")
-    elif pause_left_over():
-        with db.connect() as c:
-            db.note(c, "pause", "Another user's GPU job is still paused. Run: sudo python3 ~/gpupreempt.py restore")
-        return wait(ids, folder, "An earlier pause of another job has not been undone")
     else:
         cmd = ["sudo", "-n", GPU_COMMAND, "run", str(need), str(minutes), batch]
         if DATA != SERVER / "data":  # tests only, see run_batch.py

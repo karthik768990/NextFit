@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.settings import DATA, GPU_COMMAND, SERVER  # noqa: E402
-from worker.main import NEED_GB, free_gb, kind_of  # noqa: E402
+from worker.main import NEED_GB, free_gb, kind_of, pause_left_over, pause_running  # noqa: E402
 
 
 def main():
@@ -72,6 +72,8 @@ def main():
     folder = DATA / "batches" / batch
     folder.mkdir(mode=0o700, parents=True)
     (folder / "spec.json").write_text(json.dumps(spec))
+    if pause_running() or pause_left_over():
+        sys.exit("A GPU pause is running or was not undone; try again later (sudo -n /usr/local/sbin/nextfit-gpu restore undoes a left-over one).")
     need, free = NEED_GB["outfits"], free_gb()
     cmd = [str(SERVER / "worker/run_batch.sh"), batch] if free >= need else ["sudo", "-n", GPU_COMMAND, "run", str(need), str(o.minutes), batch]
     print(f"Drawing {outfit['id']}: {free:.0f} GB free, need {need}, {'no pause' if cmd[0] != 'sudo' else f'pausing other jobs for at most {o.minutes} min'}."
