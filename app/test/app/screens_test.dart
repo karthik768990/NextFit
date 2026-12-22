@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +17,8 @@ import 'package:nextfit/engine/models.dart';
 import 'package:nextfit/engine/rules.dart';
 import 'package:nextfit/main.dart';
 import 'package:nextfit/screens/common.dart';
+import 'package:nextfit/services/ports.dart' show AppRelease;
+import 'package:nextfit/services/update.dart';
 import 'package:nextfit/state/state.dart';
 
 import 'fakes.dart';
@@ -57,7 +61,7 @@ extension on WidgetTester {
     });
   }
 
-  Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1, String? look = 'light'}) async {
+  Future<World> start(DateTime time, {bool seen = true, bool plan = true, Size size = const Size(390, 844), double text = 1, String? look = 'light', Updater Function(World)? updater}) async {
     view
       ..physicalSize = size * 3
       ..devicePixelRatio = 3
@@ -86,7 +90,8 @@ extension on WidgetTester {
     });
     await pumpWidget(RepaintBoundary(
         key: const Key('shot'),
-        child: ProviderScope(overrides: [coreProvider.overrideWithValue(w.core), filesProvider.overrideWithValue(w.files), syncProvider.overrideWithValue(() async => null)], child: const NextFit())));
+        child: ProviderScope(overrides: [coreProvider.overrideWithValue(w.core), filesProvider.overrideWithValue(w.files), syncProvider.overrideWithValue(() async => null),
+            if (updater != null) updaterProvider.overrideWithValue(() async => updater(w))], child: const NextFit())));
     await settle();
     return w;
   }
@@ -312,6 +317,41 @@ void main() {
     await t.tap(find.text('Not now'));
     await t.settle();
     expect(find.text('Add from a shop'), findsNothing);
+    await t.end(w);
+  });
+
+  testWidgets('a new version: notice on Home, then download and Android\'s installer', (t) async {
+    final apk = utf8.encode('PK new');
+    final phone = FakeInstaller(10, allow: false);
+    final w = await t.start(DateTime(2026, 12, 31, 8), updater: (w) {
+      w.server
+        ..release = AppRelease('1.6.1', 11, sha256.convert(apk).toString(), apk.length, 'Share links from shops.')
+        ..apk = apk;
+      return Updater(w.server, w.db, w.files, phone, clock: () => w.time);
+    });
+    // Opening the app checks the server.
+    for (var i = 0; i < 4; i++) {
+      await t.settle();
+    }
+    expect(find.text('NextFit 1.6.1 is ready.'), findsOneWidget);
+    await t.shot('17_update_notice');
+    await t.tap(find.widgetWithText(FilledButton, 'Update').first);
+    await t.settle();
+    expect(find.text('Share links from shops.'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(BottomSheet), matching: find.text('Update')));
+    await t.settle();
+    expect(find.textContaining('Allow from this source'), findsOneWidget, reason: 'permission first');
+    await t.shot('18_update_permission');
+    await t.tap(find.text('Open settings'));
+    await t.settle();
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed); // back from Android's settings
+    for (var i = 0; i < 3; i++) {
+      await t.settle();
+    }
+    expect(phone.installed, hasLength(1));
+    expect(find.textContaining('NextFit closes for a moment'), findsOneWidget);
+    await t.shot('19_update_confirm');
     await t.end(w);
   });
 

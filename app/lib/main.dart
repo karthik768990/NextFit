@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart' show NotificationResponse;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,17 +19,25 @@ import 'screens/item.dart';
 import 'screens/settings.dart';
 import 'screens/setup.dart';
 import 'screens/wardrobe.dart';
+import 'screens/update.dart';
 import 'screens/week.dart';
 import 'services/platform.dart';
 import 'services/ports.dart';
 import 'state/state.dart';
 
-/// Pressing a notification opens Home.
-final goHome = StreamController<void>.broadcast();
+/// Pressing a notification opens Home; the update notification opens the update.
+final goHome = StreamController<void>.broadcast(), goUpdate = StreamController<void>.broadcast();
+var _openUpdate = false; // the app was started by the update notification
+
+void _tap(NotificationResponse r) => r.payload == 'update' ? goUpdate.add(null) : goHome.add(null);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final problem = await attempt(() => AndroidPhone.init(onTap: (_) => goHome.add(null)));
+  final problem = await attempt(() async {
+    await AndroidPhone.init(onTap: _tap);
+    final launch = await AndroidPhone.notifications.getNotificationAppLaunchDetails();
+    _openUpdate = launch?.didNotificationLaunchApp == true && launch?.notificationResponse?.payload == 'update';
+  });
   if (problem != null) debugPrint('notifications: $problem'); // the app itself still works
   final app = await App.open();
   await app.core.firstStart();
@@ -37,7 +46,7 @@ Future<void> main() async {
   await attempt(() => loadLogo(logo));
   NextfitBrand.onHome(() => goHome.add(null));
   runApp(ProviderScope(overrides: [
-    coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync),
+    coreProvider.overrideWithValue(app.core), filesProvider.overrideWithValue(app.files), syncProvider.overrideWithValue(app.sync), updaterProvider.overrideWithValue(app.updater),
   ], child: NextFit(firstLook: look, firstLogo: logo)));
   unawaited(attempt(AndroidPhone.startBackground));
 }
@@ -70,7 +79,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
   static const _share = MethodChannel('nextfit/share');
   int tab = 0;
   Timer? minute;
-  StreamSubscription<void>? taps;
+  StreamSubscription<void>? taps, updateTaps;
 
   @override
   void initState() {
@@ -85,8 +94,16 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
       Navigator.popUntil(context, (r) => r.isFirst);
       setState(() => tab = 0);
     });
+    updateTaps = goUpdate.stream.listen((_) {
+      if (mounted) startUpdate(context, ref);
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       unawaited(_catchUp());
+      if (_openUpdate) {
+        _openUpdate = false;
+        unawaited(startUpdate(context, ref));
+        return;
+      }
       await attempt(() => offerBackground(context, ref));
     });
   }
@@ -96,6 +113,7 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     minute?.cancel();
     taps?.cancel();
+    updateTaps?.cancel();
     super.dispose();
   }
 
@@ -119,6 +137,10 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     await _shared();
     await attempt(ref.read(coreProvider).tick);
     await _sync();
+    await attempt(() async {
+      await (await ref.read(updaterProvider)())?.checkIfDue();
+      if (mounted) ref.invalidate(homeProvider); // shows or hides "NextFit … is ready"
+    });
   }
 
   Future<void> _sync() async {

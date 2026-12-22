@@ -6,6 +6,7 @@ import '../engine/rules.dart';
 import '../state/state.dart';
 import 'cards.dart';
 import 'common.dart';
+import 'update.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -24,7 +25,7 @@ class SettingsScreen extends ConsumerWidget {
     return ClothScaffold(
         appBar: AppBar(title: const Text('Settings')),
         body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
-          const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 24),
+          const ServerCard(), const SizedBox(height: 12), const BodyCard(), const SizedBox(height: 12), const AlarmCard(), const SizedBox(height: 12), const UpdateCard(), const SizedBox(height: 24),
           Text('Planning', style: t.titleLarge),
           ListTile(
               contentPadding: EdgeInsets.zero, title: const Text('This week starts with'), subtitle: const Text('It switches by itself every week'),

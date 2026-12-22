@@ -235,3 +235,20 @@ def test_clean_up_removes_only_old_things(env):
             con.execute("INSERT INTO renders VALUES(?,?,?)", (h, time.time() - age * 86400, 0))
     wm.clean_up()
     assert [p.name for p in (tmp / "renders").iterdir()] == ["new"]
+
+
+def test_app_update_is_offered_only_when_published(env):
+    c, main, _, tmp = env
+    assert c.get("/app/latest").status_code == 404
+    assert c.get("/app/apk").status_code == 404
+    (tmp / "app").mkdir(exist_ok=True)
+    apk = b"PK fake apk"
+    (tmp / "app" / "nextfit-10.apk").write_bytes(apk)
+    (tmp / "app" / "latest.json").write_text(json.dumps({"version": "1.6.0", "build": 10, "sha256": hashlib.sha256(apk).hexdigest(), "size": len(apk), "notes": "New", "file": "nextfit-10.apk", "cert": "ab"}))
+    r = c.get("/app/latest")
+    assert r.json() == {"version": "1.6.0", "build": 10, "sha256": hashlib.sha256(apk).hexdigest(), "size": len(apk), "notes": "New"}
+    r = c.get("/app/apk")
+    assert r.content == apk and r.headers["content-type"] == "application/vnd.android.package-archive"
+    assert c.get("/app/apk", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    (tmp / "app" / "nextfit-10.apk").unlink()
+    assert c.get("/app/latest").status_code == 404, "a missing file is never offered"

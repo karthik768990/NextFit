@@ -17,6 +17,7 @@ MIN_FREE_DISK_GB = float(os.environ.get("NEXTFIT_MIN_DISK_GB", 20))
 # Bump when a change in the render pipeline should make old pictures out of date.
 RENDER_VERSION = 1
 SLOTS = ("bottom", "top", "layer", "footwear")
+APP_DIR = DATA / "app"  # the newest NextFit APK and latest.json, written by deploy/publish_app.py
 
 GPU_COMMAND = "/usr/local/sbin/nextfit-gpu"  # root-owned; installed by deploy/install-gpu-pause.sh
 PAUSE_STATE = Path("/var/lib/gpupreempt/state.json")
@@ -24,6 +25,6 @@ PAUSE_STATE = Path("/var/lib/gpupreempt/state.json")
 
 def make_dirs():
     os.umask(0o077)
-    for d in ("", "items", "mannequin", "renders", "steps", "cache", "backups", "batches"):
+    for d in ("", "items", "mannequin", "renders", "steps", "cache", "backups", "batches", "app"):
         (DATA / d).mkdir(parents=True, exist_ok=True)
         (DATA / d).chmod(0o700)

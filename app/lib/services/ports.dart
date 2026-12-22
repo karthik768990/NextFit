@@ -1,6 +1,7 @@
 /// What the core needs from the outside world. Tests use simple stand-ins.
 library;
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import '../engine/rules.dart';
@@ -72,7 +73,22 @@ class JobInfo {
   factory JobInfo.fromJson(Map<String, dynamic> j) => JobInfo(j['jobId'], j['status'], j['note'] ?? '');
 }
 
+/// A NextFit version on the user's server, from server/deploy/publish_app.py.
+class AppRelease {
+  const AppRelease(this.version, this.build, this.sha256, this.size, this.notes);
+  final String version, sha256, notes;
+  final int build, size;
+  factory AppRelease.fromJson(Map<String, dynamic> j) => AppRelease(j['version'], j['build'], j['sha256'], j['size'], j['notes'] ?? '');
+  Map<String, dynamic> toJson() => {'version': version, 'build': build, 'sha256': sha256, 'size': size, 'notes': notes};
+}
+
 abstract class Server {
+  /// null: nothing published yet.
+  Future<AppRelease?> latestApp();
+
+  /// Writes the published APK to [to], reporting the bytes received.
+  Future<void> downloadApp(File to, void Function(int received) progress);
+
   Future<Map<String, dynamic>> health();
   Future<Map<String, dynamic>> ingest(String id, Uint8List photo, String fileName, String? slot);
   Future<void> saveItem(String id, Map<String, dynamic> body);

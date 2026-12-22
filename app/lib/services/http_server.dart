@@ -67,6 +67,48 @@ class HttpServerApi implements Server {
       }, seconds: 300);
 
   @override
+  Future<AppRelease?> latestApp() async {
+    try {
+      return AppRelease.fromJson(_json(await _get('/app/latest', seconds: 20)));
+    } on ServerError catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> downloadApp(File to, void Function(int received) progress) async {
+    final http.StreamedResponse r;
+    try {
+      r = await _client.send(http.Request('GET', _u('/app/apk'))..headers.addAll(_auth)).timeout(const Duration(seconds: 30));
+    } on SocketException {
+      throw Offline();
+    } on TimeoutException {
+      throw Offline();
+    } on HandshakeException {
+      throw Offline();
+    } on http.ClientException {
+      throw Offline();
+    }
+    if (r.statusCode >= 300) throw ServerError(r.statusCode, r.statusCode == 401 ? 'The token is wrong.' : 'The update could not be downloaded (${r.statusCode}).');
+    final out = to.openWrite();
+    var got = 0;
+    try {
+      // A stalled connection ends the download instead of hanging for ever.
+      await for (final chunk in r.stream.timeout(const Duration(seconds: 60))) {
+        out.add(chunk);
+        progress(got += chunk.length);
+      }
+    } on TimeoutException {
+      throw Offline();
+    } on http.ClientException {
+      throw Offline();
+    } finally {
+      await out.close();
+    }
+  }
+
+  @override
   Future<Map<String, dynamic>> health() async => _json(await _get('/health', seconds: 15));
   @override
   Future<Map<String, dynamic>> ingest(String id, Uint8List photo, String fileName, String? slot) async => _json(await _upload('/items/ingest', photo, fileName, {'id': id, 'slot': ?slot}));

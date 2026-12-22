@@ -7,6 +7,7 @@ import 'package:nextfit/data/db.dart';
 import 'package:nextfit/engine/models.dart';
 import 'package:nextfit/services/core.dart';
 import 'package:nextfit/services/ports.dart';
+import 'package:nextfit/services/update.dart';
 import 'package:nextfit/services/sync.dart';
 
 /// Stands in for Android: keeps what was scheduled and shows it when the test clock gets there.
@@ -97,6 +98,39 @@ class FakeServer implements Server {
 
   @override
   Future<Map<String, dynamic>?> getBackup() async => saved;
+
+  /// What publish_app.py would have put on the server, and the bytes the download delivers.
+  AppRelease? release;
+  List<int> apk = const [];
+  int downloads = 0;
+  @override
+  Future<AppRelease?> latestApp() async {
+    _up();
+    return release;
+  }
+
+  @override
+  Future<void> downloadApp(File to, void Function(int received) progress) async {
+    _up();
+    downloads++;
+    await to.writeAsBytes(apk);
+    progress(apk.length);
+  }
+}
+
+class FakeInstaller implements Installer {
+  FakeInstaller(this.build, {this.allow = true});
+  int build;
+  bool allow;
+  final installed = <String>[];
+  @override
+  Future<(String, int)> version() async => ('1.6.$build', build);
+  @override
+  Future<bool> allowed() async => allow;
+  @override
+  Future<void> askToAllow() async => allow = true;
+  @override
+  Future<void> install(String path) async => installed.add(path);
 }
 
 /// A phone with a clock that the test moves. Everything that would wake the app does so here as well.

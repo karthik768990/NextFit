@@ -18,6 +18,7 @@ import 'core.dart';
 import 'http_server.dart';
 import 'ports.dart';
 import 'sync.dart';
+import 'update.dart';
 
 const _alarmId = 3, _done = 'done', _later = 'later';
 const _store = FlutterSecureStorage();
@@ -44,7 +45,36 @@ class App {
     final s = await readServer();
     return s == null ? null : Sync(core, HttpServerApi(s.$1, s.$2), files);
   }
+
+  Future<Updater?> updater() async {
+    final s = await readServer();
+    return s == null ? null : Updater(HttpServerApi(s.$1, s.$2), core.db, files, const AndroidInstaller());
+  }
 }
+
+class AndroidInstaller implements Installer {
+  const AndroidInstaller();
+  static const _channel = MethodChannel('nextfit/update');
+
+  @override
+  Future<(String, int)> version() async {
+    final v = await _channel.invokeMapMethod<String, Object>('version');
+    return (v!['name'] as String, (v['build'] as num).toInt());
+  }
+
+  @override
+  Future<bool> allowed() async => await _channel.invokeMethod<bool>('allowed') ?? false;
+  @override
+  Future<void> askToAllow() => _channel.invokeMethod('askToAllow');
+  @override
+  Future<void> install(String path) => _channel.invokeMethod('install', {'path': path});
+}
+
+/// "NextFit 1.6.0 is ready": tapping it opens the update in the app.
+Future<void> notifyUpdate(AppRelease r) => AndroidPhone.notifications.show(
+    id: 6, title: 'NextFit ${r.version} is ready', body: r.notes.isEmpty ? 'Tap to update. Your clothes and plans stay.' : '${r.notes} Tap to update.', payload: 'update',
+    notificationDetails: const NotificationDetails(
+        android: AndroidNotificationDetails('updates', 'App updates', channelDescription: 'When a new NextFit is ready or installed', icon: 'ic_stat_classic')));
 
 class AndroidPhone implements Phone {
   static final notifications = FlutterLocalNotificationsPlugin();
@@ -138,6 +168,11 @@ void onWork() => Workmanager().executeTask((task, _) async {
         if (task == 'tick') {
           await app.core.tick();
           await app.core.phone.syncSoon(); // also backs up what changed while there was no connection
+          try {
+            await (await app.updater())?.notifyIfNew(notifyUpdate);
+          } on Exception catch (e) {
+            debugPrint('update check: $e'); // tried again at the next tick
+          }
           return true;
         }
         final sync = await app.sync();

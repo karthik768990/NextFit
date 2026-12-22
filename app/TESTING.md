@@ -2,6 +2,9 @@
 
 ## Already checked on an emulator
 
+Updates (1.6, Android 15): the update notice, the permission, download and checksum, Android's confirmation, data kept, "NextFit is updated" afterwards, and an update without a question once the installed version has the permission. Not seen there: the background check, because WorkManager cannot be made to run early.
+
+
 Version 1.5.1, release build, Android 15 with Google's launcher, 21 December 2026: rows 1 to 3, 5 to 10 and 12 of the logo table, rows 1, 3 and 4 of the widget table, reminders with the app closed, permissions, camera, gallery, sharing a picture, the unattended Sunday (plan at 3 AM, message at 7 PM), light and dark weeks, and the connection to the server with a wrong token.
 
 ## What only the phone can show
@@ -13,6 +16,7 @@ Version 1.5.1, release build, Android 15 with Google's launcher, 21 December 202
 5. Turn on themed icons, if the phone has them.
 6. Scroll and switch tabs: is it smooth?
 7. Settings → Server: address and token, then add the body photo and clothes.
+8. Settings → App updates says "Up to date". At the next release: the notice comes, the first update asks twice (allow, confirm), later ones go through by themselves.
 
 The full list below is for a problem, or for a large change.
 

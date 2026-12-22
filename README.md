@@ -37,6 +37,18 @@ What only a real phone can show is in [app/TESTING.md](app/TESTING.md).
     PYTHONPATH=. envs/vision/.venv/bin/python tests/test_picker.py    # choice among tries
     envs/api/.venv/bin/python tests/end_to_end.py WORK_DIR            # real picture on the GPU
 
+## Release an update
+
+From version 1.6.0 on, the app updates itself from your server; an APK is copied to the phone only once.
+
+1. Raise `version:` in `app/pubspec.yaml` (the number after `+` must go up).
+2. Build: `flutter build apk --release --target-platform android-arm64` in `app/`.
+3. Publish: `python3 server/deploy/publish_app.py app/build/app/outputs/flutter-apk/app-release.apk --notes "What changed"`.
+
+The script refuses another app, a version that is not newer, and an APK signed with another key. The phone notices the new version when it is opened (at most every 6 hours) and in the background every few hours, notifies once, downloads over Tailscale and checks the SHA-256 before it hands the file to Android. Settings → App updates → Check now asks at once.
+
+The first update asks to allow "Install unknown apps" for NextFit and to confirm. After that, on Android 12 and newer, updates from NextFit itself install without a question (tested on Android 15). Keep `app/android/nextfit-release.jks` and `key.properties` safe: without them there are no more updates.
+
 ## The logo of the day
 
 Classic, casual or day off: the launcher icon, the widget, notifications, the start screen and the header on Home follow **today**. They change at midnight, also when Home already shows tomorrow (from 7 PM).

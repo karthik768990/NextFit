@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 
 from . import db, vault
 from .helper import Helper
-from .settings import DATA, GPU_COMMAND, KEEP_DAYS, MAX_BACKUP, MAX_PIXELS, MAX_UPLOAD, MIN_FREE_DISK_GB, RENDER_VERSION, SLOTS, make_dirs
+from .settings import APP_DIR, DATA, GPU_COMMAND, KEEP_DAYS, MAX_BACKUP, MAX_PIXELS, MAX_UPLOAD, MIN_FREE_DISK_GB, RENDER_VERSION, SLOTS, make_dirs
 
 pillow_heif.register_heif_opener()
 Image.MAX_IMAGE_PIXELS = MAX_PIXELS
@@ -373,3 +373,29 @@ def get_backup():
     if not files:
         raise HTTPException(404, "No backup yet")
     return Response(vault.read(files[-1]), media_type="application/json")
+
+
+# ---------------------------------------------------------------- app updates
+def latest_app():
+    """What deploy/publish_app.py put here last, or None."""
+    try:
+        info = json.loads((APP_DIR / "latest.json").read_text())
+    except (OSError, ValueError):
+        return None
+    return info if (APP_DIR / info.get("file", "")).is_file() and info.get("file") else None
+
+
+@app.get("/app/latest")
+def app_latest():
+    info = latest_app()
+    if not info:
+        raise HTTPException(404, "No app version published yet")
+    return {k: info[k] for k in ("version", "build", "sha256", "size", "notes")}
+
+
+@app.get("/app/apk")
+def app_apk():
+    info = latest_app()
+    if not info:
+        raise HTTPException(404, "No app version published yet")
+    return FileResponse(APP_DIR / info["file"], media_type="application/vnd.android.package-archive", filename=f"NextFit-{info['version']}.apk")

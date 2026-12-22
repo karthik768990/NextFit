@@ -5,6 +5,7 @@ import '../engine/models.dart';
 import '../state/state.dart';
 import 'cards.dart';
 import 'common.dart';
+import 'update.dart';
 import 'day.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -32,6 +33,10 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 18),
           if (h.alert != null) ...[
             Notice(h.alert!, icon: Icons.warning_amber, error: true, actions: [TextButton(onPressed: () => _plan(context, ref), child: const Text('Plan again'))]),
+            const SizedBox(height: 12),
+          ],
+          if (h.update != null) ...[
+            Notice('NextFit ${h.update!.version} is ready.', icon: Icons.system_update, actions: [FilledButton(onPressed: () => startUpdate(context, ref, h.update), child: const Text('Update'))]),
             const SizedBox(height: 12),
           ],
           if (h.problem != null) ...[

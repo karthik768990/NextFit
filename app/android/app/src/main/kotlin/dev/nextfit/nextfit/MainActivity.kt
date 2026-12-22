@@ -15,6 +15,7 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        updates(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nextfit/share").setMethodCallHandler { call, result ->
             if (call.method != "take") return@setMethodCallHandler result.notImplemented()
             when (val got = shared()) {
@@ -27,6 +28,21 @@ class MainActivity : FlutterActivity() {
                 is String -> result.success(mapOf("text" to got))
                 else -> result.success(null)
             }
+        }
+    }
+
+    private fun updates(engine: FlutterEngine) = MethodChannel(engine.dartExecutor.binaryMessenger, "nextfit/update").setMethodCallHandler { call, result ->
+        when (call.method) {
+            "version" -> result.success(Update.version(this))
+            "allowed" -> result.success(Update.allowed(this))
+            "askToAllow" -> result.success(Update.askToAllow(this).let { null })
+            "install" -> thread {
+                val answer = runCatching { Update.install(applicationContext, call.argument<String>("path")!!) }
+                Handler(Looper.getMainLooper()).post {
+                    answer.fold({ result.success(null) }, { result.error("install", "The update could not be started: ${it.message}", null) })
+                }
+            }
+            else -> result.notImplemented()
         }
     }
 

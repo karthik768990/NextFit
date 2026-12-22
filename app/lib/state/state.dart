@@ -11,10 +11,14 @@ import '../engine/rules.dart';
 import '../services/core.dart';
 import '../services/ports.dart';
 import '../services/sync.dart';
+import '../services/update.dart';
 
 /// The single place screens read from. Everything is worked out again when the database changes.
 final coreProvider = Provider<Core>((_) => throw UnimplementedError());
 final syncProvider = Provider<Future<Sync?> Function()>((_) => throw UnimplementedError());
+
+/// null without a server. Tests put a stand-in here.
+final updaterProvider = Provider<Future<Updater?> Function()>((_) => () async => null);
 /// Where photos and pictures live on the phone.
 final filesProvider = Provider<Directory>((_) => throw UnimplementedError());
 final revision = StreamProvider<int>((ref) async* {
@@ -38,7 +42,10 @@ class DayView {
 }
 
 class HomeInfo {
-  const HomeInfo(this.date, this.day, this.alert, this.suggestion, this.planned, this.hasBody, this.problem);
+  const HomeInfo(this.date, this.day, this.alert, this.suggestion, this.planned, this.hasBody, this.problem, [this.update]);
+
+  /// A newer NextFit on the server.
+  final AppRelease? update;
   final DateTime date;
   final DayView? day;
   final String? alert, problem;
@@ -76,7 +83,8 @@ final homeProvider = FutureProvider<HomeInfo>((ref) async {
   final date = homeDate(t);
   final ask = (await core.taste()).suggestion(), items = await core.items();
   return HomeInfo(date, await _view(core, date), await core.db.read('alert'), items.where((i) => i.id == ask).firstOrNull,
-      await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'));
+      await core.db.read('setupDone') == 'yes', await core.db.read('bodyUploaded') == 'yes', await core.db.read('serverProblem'),
+      Updater.ready(await core.db.read('updateReady')));
 });
 
 /// The kind of day that Home shows. It sets the colour of the whole app; null is the day off.
