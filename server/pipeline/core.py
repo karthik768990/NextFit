@@ -171,7 +171,7 @@ def run_model(name, jobs, cfg, cache):
     code = digest(RUNNERS / runner, *([RUNNERS / "fashn_vton.py"] if name == "fashn" else []))
     for j in jobs:
         files = [Path(j["person"]), *map(Path, j["garments"]), *(Path(j[k]) for k in ("keep_mask", "mask") if j.get(k))]
-        j["out"] = str(cache / (name + "_" + digest(code, j["slot"], j["seed"], j.get("description"), j.get("params"), *files) + ".png"))
+        j["out"] = str(cache / (name + "_" + digest(code, j["slot"], j["seed"], j.get("description"), j.get("params"), *([j["strength"]] if "strength" in j else []), *files) + ".png"))
     py = SERVER / "envs" / env / ".venv/bin/python"
     rejected = {}
     for attempt in (1, 2):

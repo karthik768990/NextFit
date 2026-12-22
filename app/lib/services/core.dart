@@ -192,6 +192,22 @@ class Core {
     return true;
   }
 
+  /// The shade rule over the days still to come: from tomorrow on, a planned outfit that breaks it against the days before it
+  /// is dropped, and [planWeek] gives that day another. Today stays as it is: it may be worn already. Outfits planned before
+  /// the rule existed (1.6.4) are put right this way too.
+  Future<void> keepShades() async {
+    final today = dayKey(now()), all = {for (final i in await items()) i.id: i}, kept = <DateTime, Look>{};
+    for (final o in await weekOutfits(weekToPlan())) {
+      final look = lookOf(o, all);
+      if (look == null || o.status == 'notWorn') continue;
+      if (o.date.compareTo(today) > 0 && o.status == 'planned' && shadeClash(look, parseDay(o.date), kept) != null) {
+        await _set(o, const OutfitsCompanion(status: Value('flagged'))); // not a judgement of taste: flagged outfits teach nothing
+        continue;
+      }
+      kept[parseDay(o.date)] = look;
+    }
+  }
+
   Future<void> _insert(DayPlan d, {String? oldJob}) => db.into(db.outfits).insert(OutfitsCompanion.insert(
       date: dayKey(d.date), genre: d.genre.name, topId: d.look.top.id, layerId: Value(d.look.layer?.id), bottomId: d.look.bottom.id,
       footwearId: d.look.footwear.id, seed: d.seed, status: 'planned', why: Value(d.why), jobId: Value(oldJob)));
@@ -482,6 +498,7 @@ class Core {
     await _closePastDays();
     final started = await db.read('setupDone') == 'yes';
     if (started) {
+      await keepShades();
       try {
         if (await planWeek()) return;
       } on NoOutfit {

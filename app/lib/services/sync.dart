@@ -183,8 +183,8 @@ class Sync {
     }
   }
 
-  /// Raised when the server draws noticeably better (1.6.3: rolled sleeves and the watch), so the coming days are drawn again once.
-  static const pictureVersion = 2;
+  /// Raised when the server draws noticeably better (1.6.3: rolled sleeves and the watch; 1.6.4: better rolled sleeves), so the coming days are drawn again once.
+  static const pictureVersion = 3;
 
   /// The coming days of this week are drawn again with what the server can do now. The old pictures stay until the new ones are there.
   Future<void> drawAgain() async {

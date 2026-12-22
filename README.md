@@ -65,7 +65,7 @@ Order: **OmniTry** (footwear; FastFit is the fallback) → **FastFit** (trousers
 
 Then two finishing touches, each kept out of the picture (step status `skipped`) when its checks fail, never failing the outfit:
 
-- **Rolled sleeves**: on a button-up shirt (kind "shirt" in the app), FLUX.1-Fill-dev repaints the forearms so the sleeves are rolled up to just below the elbow. Shirts whose sleeves are already short are left alone. `render.roll_sleeves: false` turns it off.
+- **Rolled sleeves**: on a button-up shirt (kind "shirt" in the app), FLUX.1-Fill-dev rolls the sleeves up in two passes: bare forearms first (from a rough underpaint in the colour of the hands), then a folded cuff near the elbow. Tries that keep the forearm covered are dropped, and the shirt then keeps its full sleeves. Shirts whose sleeves are already short are left alone. `render.roll_sleeves: false` turns it off.
 - **Watch**: the watch the app chose (a silver one with a dark top, a black one with a light or medium top) is put on the left wrist by OmniTry's bracelet mode; only a disc around the wrist is taken over. `render.watch: false` turns it off.
 
 IDM-VTON can drop small details such as a chest pocket. Naming them in the item's description is the way to ask for them (still being tested), for example "a navy button-up shirt with collar, front buttons and a patch pocket on the left chest".

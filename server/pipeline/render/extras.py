@@ -81,7 +81,16 @@ def underpaint(now, labels, rolled, mask):
     if hands.sum() < 50:
         return None
     out = cv2.inpaint(now, mask, 9, cv2.INPAINT_TELEA)
-    skin = np.median(now[hands], axis=0)
+    skin, wall = np.median(now[hands], axis=0), R.has(labels, ("background",))
+    ys, xs = np.mgrid[:labels.shape[0], :labels.shape[1]]
+    for a in rolled:
+        # Outside the arm is wall: the sleeve that hung there must not be blended back in from its edges.
+        d = a["wrist"] - a["shoulder"]
+        x_axis = a["shoulder"][0] + (ys - a["shoulder"][1]) * d[0] / max(1e-6, d[1])
+        outer = (mask > 0) & ((xs - x_axis) * (1 if a["side"] == "left" else -1) > 0)
+        near = wall & (np.abs(xs - x_axis) < 3 * a["width"]) & (np.abs(ys - along(a, 0.8)[1]) < a["width"] * 3)
+        if near.sum() > 50:
+            out[outer] = np.median(now[near], axis=0)
     for a in rolled:
         arm = band(labels.shape, {**a, "side": None}, FOLD + 0.03, 1.0, 0.72)  # the forearm inside the sleeve: not shifted outward
         d = cv2.distanceTransform(arm.astype(np.uint8), cv2.DIST_L2, 5)
@@ -148,9 +157,9 @@ def sleeves(group, state, cfg, vision, work):
         return min(1 - bare_share(new, a, 0.25, FOLD - 0.1) for a in v["arms"])
 
     # 1. Bare forearms below the fold.
-    first = _fill(views, "forearms", lambda v: roll_mask(v["labels"], v["arms"], FOLD + 0.03, 1.03, 1.25),
-                  lambda v: f"photo of a man wearing {v['text']} with the sleeves pushed up, bare forearms and wrists, natural skin, same light",
-                  seeds, cfg, vision, work, init_of=lambda v, m: underpaint(v["now"], v["labels"], v["arms"], m), strength=0.85)
+    first = _fill(views, "forearms", lambda v: roll_mask(v["labels"], v["arms"], FOLD + 0.03, 1.03, 1.5),
+                  lambda v: "photo of bare human forearms and wrists, natural skin, sleeves pushed up above the elbows, same light",  # naming the shirt here brought the sleeve back
+                  seeds, cfg, vision, work, init_of=lambda v, m: underpaint(v["now"], v["labels"], v["arms"], m), strength=0.9)
     for n, results in first.items():
         good = []
         for t, after, new in results:
@@ -184,7 +193,7 @@ def sleeves(group, state, cfg, vision, work):
         canvas, box = v["canvas"], v["box"]
         before = R.cut(canvas, box)
         wh = (before.shape[1], before.shape[0])
-        whole = roll_mask(R.cut(np.asarray(Image.open(s["labels"])), box, SIZE, nearest=True), v["arms"], FOLD - 0.08, 1.03, 1.4)
+        whole = roll_mask(R.cut(np.asarray(Image.open(s["labels"])), box, SIZE, nearest=True), v["arms"], FOLD - 0.08, 1.03, 1.5)
         alpha = feather(cv2.resize(whole, wh, interpolation=cv2.INTER_NEAREST) > 0, max(3, wh[0] // 150))
         after = cv2.resize(v["final"][1], wh, interpolation=cv2.INTER_LANCZOS4)
         out = save_png(R.put(canvas, after, box, alpha), s["dir"] / "sleeves.png")

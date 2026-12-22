@@ -116,6 +116,7 @@ Background removal, colour and type guess run on the processor, so a busy GPU ne
 ### Outfit engine
 - Genre calendar: classic and casual alternate; the starting genre flips each week from the anchor Monday.
 - Hard rules, exactly as in the design. If no outfit fits, it alerts you and names the rule that blocked the day.
+- Shade rule (added in 1.6.4): tops and trousers are grouped by shade (black · grey/charcoal/ash/silver · white/cream/off-white · beige/khaki/tan/sand · brown · blue/denim/sky blue · navy · green/olive · red/burgundy/maroon · pink/peach · orange · yellow/mustard · purple/violet/lavender). The shade comes from the first colour word in the item's description or name, otherwise from the measured colour. A shade is worn at most twice a week per group, with at least two full days in between (Monday, then Thursday at the earliest). It is a hard rule: if the wardrobe cannot fill the week, the app says which shades it needs more of. Days already planned that break it are planned again from tomorrow on.
 - Six days planned together by seeded random search with backtracking, picking among the top 3.
 - Re-planning for flag, item swap, layering and not worn.
 - If you install mid-week, it plans the days that are left.

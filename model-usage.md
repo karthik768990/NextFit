@@ -26,7 +26,7 @@ The phone app uses no AI models. Planning, the rules, the watch choice, learning
 
 The order of one outfit is: shoes → trousers → top → layer → rolled sleeves → watch → your own face and hair pasted back (no model) → enlarged ×2. The shoes come first so the trouser hem can be drawn over them. Each drawing step makes 3 tries (seeds 123, 42 and 2026, set in [server/config/pipeline.yaml](server/config/pipeline.yaml)) and keeps the best. The rolled sleeves and the watch make 2 tries each.
 
-The rolled sleeves and the watch are new and have not yet produced a finished picture. Their first test run drew both steps, then stopped while finishing, for a reason that had nothing to do with them; the cause is fixed. If a check fails on either step, the outfit is kept without that touch; it never fails the whole picture.
+If a check fails on the rolled sleeves or the watch, the outfit is kept without that touch; it never fails the whole picture.
 
 ---
 
@@ -113,14 +113,11 @@ The worker frees enough GPU memory first: it waits, or briefly pauses other jobs
 
 #### FLUX.1-Fill-dev on its own: rolled sleeves
 - **Purpose:** roll the sleeves of a button-up shirt up to just below the elbow, the way you wear them. It runs only when the shirt that shows is of the kind "Shirt" in the app, and it leaves sleeves that are already short alone.
-- **Input:**
-  - the 768 × 1024 close-up of the finished top;
-  - a mask of both forearms, from a little above the fold point (56 % of the way from shoulder to wrist) down to the wrist, with the hands kept out;
-  - the text "photo of a man wearing ⟨the shirt's description⟩, both sleeves neatly rolled up to just below the elbows with a folded cuff, bare forearms and wrists, natural skin, same light".
-  - 28 steps, guidance 30.
-- **Output:** the close-up with the masked area repainted. The parser then checks it:
-  - the forearms must show skin (at least 45 %);
-  - the upper sleeves must still be shirt (at least 60 %).
+- **Two passes**, because asked for both at once FLUX drew the cuff at the wrist and kept the forearm covered:
+  1. **Forearms.** Input: the 768 × 1024 close-up of the finished top, with the forearms roughly underpainted first: the sleeve area is filled with the wall colour on the outer side and around it, and a forearm in the colour of your hands is painted in. A mask from just below the fold (56 % of the way from shoulder to wrist) down to the wrist, 1.5 arm-widths wide, hands kept out. Text: "photo of bare human forearms and wrists, natural skin, sleeves pushed up above the elbows, same light" (naming the shirt here brought the sleeve back). Strength 0.9: it starts from the underpaint, partly noised. Output kept only if the forearms show at least 50 % skin.
+  2. **Cuff.** Input: the result of pass 1 and a mask around the fold. Text: "photo of a man wearing ⟨the shirt's description⟩, the sleeves neatly rolled up to just below the elbows with a thick folded cuff, bare forearms, same fabric and pattern". Kept if the forearms still show at least 45 % skin and the upper sleeves are still at least 60 % shirt.
+  - 28 steps, guidance 30, 2 tries (seeds) per pass.
+- **Output:** the forearms and cuffs pasted back with a soft edge. If no try passes, the shirt keeps its full sleeves ("skipped"). In tests the cuff comes out a little lower than asked, around the middle of the forearm, and not every try works.
 - **Code:** [flux_fill.py](server/pipeline/render/runners/flux_fill.py); `sleeves()` in [extras.py](server/pipeline/render/extras.py).
 
 ### Finishing
