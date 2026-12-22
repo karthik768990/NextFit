@@ -202,8 +202,44 @@ def sleeves(group, state, cfg, vision, work):
         s["steps"].append({"slot": "sleeves", "status": "ok", "model": "flux_fill", "seed": v["final"][0]["seed"], "bare": v["final"][0]["bare"], "tries": v["tries"]})
 
 
+WRIST = 1024  # the wrist close-up OmniTry draws on
+
+
+def wrist_box(arm):
+    """A square around the wrist, about five wrists wide: the hand, the wrist and the lower forearm."""
+    side = int(arm["width"] * 5)
+    c = arm["wrist"] + np.array([0, -0.3 * arm["width"]])
+    x0, y0 = int(c[0] - side / 2), int(c[1] - side * 0.55)
+    return np.array([x0, y0, x0 + side, y0 + side]), c - (x0, y0)
+
+
+def watch_mask(before, after, centre, width):
+    """Only the watch: what changed, joined up, around the wrist. 0-1 floats; None when no watch-sized change is there."""
+    diff = np.abs(after.astype(np.int16) - before).mean(2)
+    near = np.zeros(diff.shape, np.uint8)
+    cv2.circle(near, tuple(int(v) for v in centre), int(width * 1.3), 1, -1)
+    m = ((diff > 18) & (near > 0)).astype(np.uint8)
+    k = max(3, int(width * 0.06))
+    m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_OPEN, R.disk(k // 2)), cv2.MORPH_CLOSE, R.disk(k * 2))
+    n, comp, stats, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    big = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    m = (comp == big).astype(np.uint8)
+    holes = m.copy()
+    cv2.floodFill(holes, None, (0, 0), 1)
+    m |= 1 - holes  # the dial is one piece, even where it kept the colour of the skin
+    area = m.sum() / width ** 2
+    if not 0.12 < area < 2.5:
+        return None
+    return feather(cv2.dilate(m, R.disk(k)) > 0, k)
+
+
 def watch(group, state, garments, cfg, vision, work):
-    """group: outfits with a "watch". OmniTry puts it on; only the wrist around it is taken over."""
+    """group: outfits with a "watch". OmniTry puts it on a close-up of the left wrist; only the watch itself is taken over.
+
+    On the whole upper body the wrist was some 75 px wide, so the watch came out as a smear, and a disc around the wrist
+    was pasted back, skin and all. The close-up gives the watch about ten times the pixels."""
     seeds = cfg["render"]["seeds"][:cfg["render"].get("extra_best_of", 2)]
     jobs, views = [], {}
     for n, o in enumerate(group):
@@ -213,21 +249,16 @@ def watch(group, state, garments, cfg, vision, work):
         if arm is None:
             s["steps"].append({"slot": "watch", "status": "skipped", "note": "no wrist found", "garment": o["watch"]})
             continue
-        box = R.box_for("top", labels, True)
-        person = save_png(R.cut(canvas, box, SIZE), s["dir"] / "watch_in.png")
-        views[n] = (canvas, labels, box, arm)
+        box, centre = wrist_box(arm)
+        person = save_png(R.cut(canvas, box, (WRIST, WRIST)), s["dir"] / "watch_in.png")
+        views[n] = (canvas, box, centre, arm["width"])
         jobs += [{"person": str(person), "garments": [str(garments[o["watch"]][0] / "prepared.png")], "slot": "watch", "seed": x, "item": n} for x in seeds]
     outputs = run_model("omnitry", jobs, cfg, work) if jobs else []
-    for n, (canvas, labels, box, arm) in views.items():
+    for n, (canvas, box, centre, width) in views.items():
         o = group[n]
         s = state[o["id"]]
         before = R.cut(canvas, box)
         wh = (before.shape[1], before.shape[0])
-        # The wrist: just above the hand, as wide as a watch on it may reach.
-        centre = arm["wrist"] - box[:2] + np.array([0, -0.15 * arm["width"]])
-        disc = np.zeros(before.shape[:2], np.uint8)
-        cv2.circle(disc, tuple(int(v) for v in centre), int(arm["width"] * 1.1), 1, -1)
-        alpha = feather(disc > 0, max(3, int(arm["width"] * 0.25)))
         best, tries = None, []
         for job, result in zip(jobs, outputs):
             if job["item"] != n:
@@ -238,18 +269,23 @@ def watch(group, state, garments, cfg, vision, work):
                 t["problems"] = ["model failed"]
                 continue
             after = cv2.resize(read_rgb(result[0]), wh, interpolation=cv2.INTER_LANCZOS4)
+            save_png(after, s["dir"] / f"watch_{job['seed']}.png")
             t["infer_time_s"], t["peak_vram_gb"] = result[1]["infer_time_s"], result[1]["peak_vram_gb_nvidiasmi"]
+            alpha = watch_mask(before, after, centre, width)
+            if alpha is None:
+                t["problems"] = ["no watch on the wrist"]
+                continue
             diff = np.abs(after.astype(np.int16) - before).mean(2)
-            t["change_at_wrist"] = round(float(diff[disc > 0].mean()), 2)
-            t["change_elsewhere"] = round(float(diff[disc == 0].mean()), 2)
-            # Drawn on the other wrist, or not at all: the left wrist hardly changes.
-            t["problems"] = ["no watch on the left wrist"] if t["change_at_wrist"] < 3 * t["change_elsewhere"] + 4 else []
-            if not t["problems"] and (best is None or t["change_at_wrist"] > best[0]["change_at_wrist"]):
-                best = (t, after)
+            t["watch_area"] = round(float((alpha > 0.5).sum() / width ** 2), 2)
+            t["change_elsewhere"] = round(float(diff[alpha == 0].mean()), 2)
+            t["problems"] = ["the hand or arm changed too"] if t["change_elsewhere"] > 12 else []
+            if not t["problems"] and (best is None or t["watch_area"] < best[0]["watch_area"]):  # OmniTry tends to draw it too big
+                best = (t, after, alpha)
         if best is None:
             s["steps"].append({"slot": "watch", "status": "skipped", "note": "the watch did not come out right", "tries": tries, "garment": o["watch"]})
             log(f"SKIP {o['id']} watch: {[t.get('problems') for t in tries]}")
             continue
-        out = save_png(R.put(canvas, best[1], box, alpha), s["dir"] / "watch.png")
+        save_png((best[2] * 255).astype(np.uint8), s["dir"] / "watch_mask.png")
+        out = save_png(R.put(canvas, best[1], box, best[2]), s["dir"] / "watch.png")
         s["canvas"] = out  # the labels stay: a watch changes no garment
         s["steps"].append({"slot": "watch", "status": "ok", "model": "omnitry", "seed": best[0]["seed"], "garment": o["watch"], "tries": tries})

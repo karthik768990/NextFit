@@ -82,11 +82,11 @@ The worker frees enough GPU memory first: it waits, or briefly pauses other jobs
 - **Purpose:** put an object on a person without a mask. NextFit uses it for the shoes and, in its "trying on bracelet" mode, for the watch. OmniTry has no watch mode, and a metal-link watch sits on the wrist like a bracelet.
 - **Input:**
   - **Shoes:** an 896 × 896 close-up around the feet.
-  - **Watch:** a 768 × 1024 close-up of the upper body and hands.
+  - **Watch:** a 1024 × 1024 close-up of the left wrist: a square about five wrists wide around it, with the hand and the lower forearm. On the whole upper body the wrist was only some 75 pixels wide and the watch came out as a smear.
   - **Both:** the item's 768 × 1024 photo on white, and a fixed text, "replacing the shoe" or "trying on bracelet". 20 steps, guidance 30.
 - **Output:** the close-up with the shoes or the watch drawn in, at up to 1024 × 1024 pixels.
   - Shoes: the shoe area is pasted back.
-  - Watch: only a small disc around your **left** wrist is pasted back. A try that changes the left wrist too little (for example, the watch was drawn on the right wrist) is rejected.
+  - Watch: only the watch itself is pasted back: the part of the close-up that changed, joined into one piece near the wrist, with a soft edge. A try is rejected when no watch-sized change is found there, or when the hand or arm changed too (more than 12 of 255 on average). Of the tries that pass, the smaller watch is kept, because OmniTry tends to draw it too big.
 - **Which watch:** the app picks it from the top that shows: the silver watch with a dark top, the black watch with a light or medium top ([app/lib/engine/rules.dart](app/lib/engine/rules.dart), `watchFor`).
 - **Code:** [omnitry.py](server/pipeline/render/runners/omnitry.py); the watch step is `watch()` in [server/pipeline/render/extras.py](server/pipeline/render/extras.py).
 

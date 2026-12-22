@@ -65,7 +65,7 @@ def main(batch):
                 results[id] = {"ok": not why, "why": why, "seconds": rec["model_seconds"], "peak_vram_gb": rec["peak_vram_gb"],
                                "models": {s["slot"]: s.get("model") for s in rec["steps"]}}
                 if kind == "outfit":
-                    tries = [p for g in ("*_garment.png", "forearms_*.png", "cuff_*.png") for p in (src / "steps").glob(g) if not p.name.endswith("_labels.png")]
+                    tries = [p for g in ("*_garment.png", "forearms_*.png", "cuff_*.png", "watch_*.png") for p in (src / "steps").glob(g) if not p.name.endswith("_labels.png")]
                     keep(src, DATA / "steps" / id, [f"steps/{p.name}" for p in tries] + ["record.json"])  # the sleeve tries too: they are judged by eye
                     if not why:
                         keep(src, DATA / "renders" / id, ["master.png", "phone.webp", "thumb.webp"])
