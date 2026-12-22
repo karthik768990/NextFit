@@ -19,7 +19,7 @@ from pipeline.core import Vision, read_rgb, save_png  # noqa: E402
 from pipeline.ingest.clean import ID, WANT, bbox, load_srgb, main_parts  # noqa: E402
 from pipeline.render.regions import has  # noqa: E402
 
-from .clothing import TYPES, colour_name, describe, tone  # noqa: E402
+from .clothing import GROUPS, TYPES, colour_name, describe, tone  # noqa: E402
 
 vision = Vision("cpu")
 
@@ -33,7 +33,8 @@ def quick_clean(upright, slot, work):
         vision("parse", image=upright, out=work / "parse.png")
         seg = np.asarray(Image.open(work / "parse.png"))
         worn = bool(np.isin(seg, want).any() and has(seg, ("face",)).mean() > 0.001)
-    vision("alpha", image=upright, out=work / "matte.png", size=768, net="birefnet-lite")
+    if not (work / "matte.png").exists():
+        vision("alpha", image=upright, out=work / "matte.png", size=768, net="birefnet-lite")
     matte = np.asarray(Image.open(work / "matte.png"))
     keep = main_parts(np.isin(seg, want) & (matte > 60) if worn else matte > 60)
     if keep.mean() < 0.005:  # nothing found: show the whole photo instead of failing
@@ -42,15 +43,29 @@ def quick_clean(upright, slot, work):
     return np.dstack([rgb, np.where(keep, matte, 0).astype(np.uint8)])[y0:y1, x0:x1], worn
 
 
+def group(upright, work):
+    """Top, bottom or footwear, judged on the garment alone without its background."""
+    vision("alpha", image=upright, out=work / "matte.png", size=768, net="birefnet-lite")
+    matte = np.asarray(Image.open(work / "matte.png"))
+    rgb, keep = read_rgb(upright), main_parts(matte > 60)
+    if keep.mean() < 0.005:
+        keep = np.ones(keep.shape, bool)
+    y0, y1, x0, x1 = bbox(keep, 4, keep.shape)
+    a = (matte[y0:y1, x0:x1, None] / 255.0) * (keep[y0:y1, x0:x1, None])
+    white = (rgb[y0:y1, x0:x1] * a + 255 * (1 - a)).astype(np.uint8)
+    s = vision("classify", image=save_png(white, work / "group.png"), labels=GROUPS)["scores"]
+    return max(s, key=s.get)
+
+
 def ingest(photo, out, slot=None, **_):
     out = Path(out)
     im = Image.fromarray(load_srgb(photo))
     im.thumbnail((1600, 1600), Image.LANCZOS)
     upright = save_png(np.asarray(im), out / "work" / "upright.png")
+    (out / "work" / "matte.png").unlink(missing_ok=True)  # never one from an earlier photo
     family = "top" if slot == "layer" else slot
     if not family:
-        s = vision("classify", image=upright, labels={k: v[2] for k, v in TYPES.items()})["scores"]
-        family = slot = TYPES[max(s, key=s.get)][0]
+        family = slot = group(upright, out / "work")
     cut, worn = quick_clean(upright, slot, out / "work")
     white = Image.new("RGB", cut.shape[1::-1], "white")
     cut_im = Image.fromarray(cut)

@@ -13,9 +13,12 @@ import 'common.dart';
 
 /// Adds a photographed item or edits one. The server suggests, the user decides.
 class ItemScreen extends ConsumerStatefulWidget {
-  const ItemScreen({super.key, this.row, this.photo}) : assert((row == null) != (photo == null));
+  const ItemScreen({super.key, this.row, this.photo, this.name}) : assert((row == null) != (photo == null));
   final ItemRow? row;
   final File? photo;
+
+  /// The product name from a shop link, as a start.
+  final String? name;
   @override
   ConsumerState<ItemScreen> createState() => _ItemScreenState();
 }
@@ -23,7 +26,7 @@ class ItemScreen extends ConsumerStatefulWidget {
 class _ItemScreenState extends ConsumerState<ItemScreen> {
   late final ItemRow? row = widget.row;
   late final String id = row?.id ?? List.generate(16, (_) => Random.secure().nextInt(16).toRadixString(16)).join();
-  late final name = TextEditingController(text: row?.name), description = TextEditingController(text: row?.description);
+  late final name = TextEditingController(text: row?.name ?? widget.name), description = TextEditingController(text: row?.description);
   late String? categoryId = row?.categoryId, cutout = row?.cutoutPath, typeGuess = row?.typeGuess;
   late Tone tone = byName(Tone.values, row?.tone, Tone.medium);
   late bool toneSet = row?.toneOverridden ?? false, canLayer = row?.canLayer ?? false, iron = row?.needsIroning ?? false, active = row?.active ?? true;

@@ -3,17 +3,23 @@ import math
 
 # type key: (slot, name used in descriptions, texts for the picture classifier)
 TYPES = {
-    "shirt": ("top", "button-up shirt", ["a photo of a formal button-up shirt with a collar", "a photo of a casual button-up shirt with a collar", "a photo of a checked flannel shirt"]),
-    "tshirt": ("top", "t-shirt", ["a photo of a t-shirt", "a photo of a polo t-shirt"]),
-    "sweatshirt": ("top", "crew-neck sweatshirt", ["a photo of a crew-neck sweatshirt", "a photo of a knitted sweater"]),
+    "shirt": ("top", "button-up shirt", ["a photo of a button-up shirt with a collar and buttons down the front", "a photo of a checked or printed casual shirt with collar and buttons", "a photo of a formal dress shirt"]),
+    "tshirt": ("top", "t-shirt", ["a photo of a short-sleeve t-shirt", "a photo of a plain crew-neck t-shirt", "a photo of a polo t-shirt", "a photo of a long-sleeve t-shirt"]),
+    "sweatshirt": ("top", "crew-neck sweatshirt", ["a photo of a thick long-sleeve sweatshirt with ribbed cuffs", "a photo of a knitted sweater", "a photo of a henley or turtleneck sweater"]),
     "hoodie": ("top", "hoodie", ["a photo of a hoodie with a hood", "a photo of a zip-up hoodie"]),
     "cotton_pants": ("bottom", "cotton trousers", ["a photo of cotton chino trousers", "a photo of formal dress trousers"]),
-    "jeans": ("bottom", "jeans", ["a photo of denim jeans"]),
-    "cargo": ("bottom", "cargo trousers", ["a photo of cargo pants with side pockets"]),
+    "jeans": ("bottom", "jeans", ["a photo of denim jeans", "a photo of grey or black denim jeans", "a photo of five-pocket jeans"]),
+    "cargo": ("bottom", "cargo trousers", ["a photo of cargo pants with large side pockets on the legs"]),
     "sneaker": ("footwear", "sneakers", ["a photo of sneakers", "a photo of a sports shoe"]),
     "slipper": ("footwear", "leather slippers", ["a photo of leather slippers", "a photo of leather sandals"]),
     "boots": ("footwear", "boots", ["a photo of leather boots", "a photo of ankle boots"]),
     "shoes": ("footwear", "leather shoes", ["a photo of leather loafers", "a photo of formal leather shoes"]),
+}
+# Top, bottom or footwear first, on the cut-out garment: comparing all kinds on the whole photo took a dark shirt for jeans.
+GROUPS = {
+    "top": ["a photo of a shirt, t-shirt, sweater or hoodie", "a photo of clothing for the upper body with sleeves"],
+    "bottom": ["a photo of trousers, jeans or pants", "a photo of clothing for the legs"],
+    "footwear": ["a photo of shoes", "a photo of footwear"],
 }
 # name: L, a, b
 COLOURS = {

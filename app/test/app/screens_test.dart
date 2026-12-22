@@ -295,6 +295,26 @@ void main() {
     await t.end(w);
   });
 
+  testWidgets('a link shared from a shop app asks for a screenshot, with the product name ready', (t) async {
+    const channel = MethodChannel('nextfit/share');
+    var link = <String, String>{'text': 'Check out Peter England Men Solid Casual Light Blue Shirt on Flipkart for ₹899 https://dl.flipkart.com/s/xyz'};
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (c) async {
+      final once = link;
+      link = {};
+      return once.isEmpty ? null : once;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    final w = await t.start(DateTime(2026, 12, 31, 8));
+    expect(find.text('Add from a shop'), findsOneWidget);
+    expect(find.text('Peter England Men Solid Casual Light Blue Shirt'), findsOneWidget);
+    expect(find.text('Choose the screenshot'), findsOneWidget);
+    await t.shot('16_shop_link');
+    await t.tap(find.text('Not now'));
+    await t.settle();
+    expect(find.text('Add from a shop'), findsNothing);
+    await t.end(w);
+  });
+
   testWidgets('every kind of day by light and by night', (t) async {
     for (final (name, time) in [('classic', DateTime(2026, 12, 31, 8)), ('casual', DateTime(2026, 12, 30, 8)), ('rest', DateTime(2027, 1, 2, 20))]) {
       for (final look in ['light', 'dark']) {

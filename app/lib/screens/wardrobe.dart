@@ -21,6 +21,50 @@ Future<void> addItems(BuildContext context, ImageSource from) async {
   }
 }
 
+/// The product name in what a shop app shares: "Check out Peter England Men Slim Fit Shirt on Flipkart https://…".
+/// Nothing is downloaded: shops do not allow it, so the picture comes from a screenshot.
+String? productName(String shared) {
+  const shops = r'(?:amazon|flipkart|myntra|ajio|meesho|nykaa|tata ?cliq|snapdeal|h&m|zara|uniqlo)(?:\.\w+)*';
+  var t = shared.replaceAll(RegExp(r'https?://\S+|www\.\S+'), ' ').replaceAll(RegExp(r'\b(?:hey|hi|hello|wow)\b[!,.]*', caseSensitive: false), ' ');
+  t = t.replaceAll(RegExp(r'(?:for |at |@ )?(?:₹|rs\.? ?|inr ?)\s?[\d,.]+', caseSensitive: false), ' ');
+  t = t.replaceAll(RegExp(r'(?:check out|look at|have a look at|i found|found)\s+(?:this|these)?\s*(?:product|item|deal|on)?\s*(?:on\s+' '$shops' r')?\s*[:\-–]?', caseSensitive: false), ' ');
+  t = t.replaceAll(RegExp(r'\s(?:on|at|from|via)\s+' '$shops' r'\b', caseSensitive: false), ' ');
+  t = t.replaceAll(RegExp('^\\s*$shops\\s*[:\\-–|]', caseSensitive: false), ' ');
+  t = t.split('\n').map((l) => l.trim()).firstWhere((l) => RegExp(r'[A-Za-z]{3}').hasMatch(l), orElse: () => '');
+  t = t.replaceAll(RegExp(r'\s+'), ' ').replaceAll(RegExp(r'^[\s:\-–|,.!]+|[\s:\-–|,.!]+$'), '');
+  if (!RegExp(r'[A-Za-z]{3}').hasMatch(t) || RegExp('^(?:$shops|this product|product)\$', caseSensitive: false).hasMatch(t)) return null;
+  if (t.length <= 60) return t;
+  final cut = t.substring(0, 60), space = cut.lastIndexOf(' ');
+  return (space > 30 ? cut.substring(0, space) : cut).replaceAll(RegExp(r'[\s(,\-–]+$'), '');
+}
+
+/// A link from a shop app: ask for a screenshot of the product picture.
+Future<void> addFromShop(BuildContext context, String shared) async {
+  final name = productName(shared);
+  final go = await showModalBottomSheet<bool>(
+      context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (c) => SafeArea(
+          child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Add from a shop', style: Theme.of(c).textTheme.titleLarge),
+                if (name != null) ...[const SizedBox(height: 8), Text(name, style: Theme.of(c).textTheme.titleMedium)],
+                const SizedBox(height: 12),
+                const Text('Shop apps share a link, not the picture, and NextFit does not download from shops. So take the picture yourself:'),
+                const SizedBox(height: 8),
+                const Text('1. In the shop app, open the product photo full screen.\n2. Take a screenshot.\n3. Press Share on the screenshot and choose NextFit, or choose it below.'),
+                const SizedBox(height: 16),
+                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose the screenshot'), onPressed: () => Navigator.pop(c, true)),
+                ]),
+              ]))));
+  if (go != true || !context.mounted) return;
+  final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 4000, maxHeight: 4000, imageQuality: 95);
+  if (x != null && context.mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(photo: File(x.path), name: name)));
+}
+
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 

@@ -135,18 +135,23 @@ class _ShellState extends ConsumerState<Shell> with WidgetsBindingObserver {
     }
   }
 
-  /// A photo or screenshot that was shared from another app becomes a new item.
+  /// A photo or screenshot that was shared from another app becomes a new item. A shop link asks for a screenshot.
   Future<void> _shared() async {
-    final String? path;
+    final Map<String, String>? got;
     try {
-      path = await _share.invokeMethod<String>('take');
+      got = await _share.invokeMapMethod<String, String>('take');
     } on MissingPluginException {
       return;
     } on PlatformException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message ?? 'The shared picture could not be read.')));
       return;
     }
-    if (path != null && mounted) unawaited(Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(photo: File(path!)))));
+    if (got == null || !mounted) return;
+    if (got['path'] case final path?) {
+      unawaited(Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(photo: File(path)))));
+    } else if (got['text'] case final text?) {
+      await addFromShop(context, text);
+    }
   }
 
   @override

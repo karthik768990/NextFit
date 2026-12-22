@@ -38,6 +38,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- Shopping apps share a link, not a picture: NextFit takes the product name and asks for a screenshot. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <!-- One launcher icon per kind of day. Exactly one is on; packages/nextfit_brand switches them. -->
         <activity-alias android:name=".LauncherClassic" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true"
