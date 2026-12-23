@@ -64,9 +64,9 @@ flowchart TB
   subgraph screens["screens/"]
     HOME[home.dart] --> CARDS[cards.dart]
     HOME --> DAY[day.dart]
-    WEEK[week.dart] --> DAY
+    WEEK[week.dart<br/>swipe through this week] -->|call FlatLay, DayScreen| DAY
     HIST[history.dart] --> DAY
-    WARD[wardrobe.dart] --> ITEM[item.dart]
+    WARD[wardrobe.dart<br/>tabs All, Tops, Pants, Footwear, Watches] --> ITEM[item.dart<br/>fit for pants]
     DAY --> ITEM
     SET[settings.dart] --> CARDS
     SETUP[setup.dart] --> CARDS
@@ -100,7 +100,7 @@ flowchart TB
 | Core → engine (`call`) | Rules are plain Dart with no Flutter | A broken rule shows as a failing engine test, not on the phone |
 | Sync → server (`interface`) | Offline, 413/422 for one bad photo | One bad photo is reported and skipped; the others still upload |
 | Picture redraw | Only when `Sync.pictureVersion` changes, or the outfit's hash does | A server-side drawing change reaches old pictures only with an app release that raises `pictureVersion` |
-| Drift schema (`db`) | A migration error | Would lose the wardrobe on the phone; the server backup (`/backup`) still holds it |
+| Drift schema (`db`) | A migration error (now version 2: `items.fit` added, default regular) | Would lose the wardrobe on the phone; the server backup (`/backup`) still holds it. `test/app/migration_test.dart` opens a version 1 file |
 
 ## 3. The server API
 
@@ -163,11 +163,12 @@ Order of one outfit: footwear → bottom → top → layer → sleeves → watch
 | `insert_anything` | InsertAnything | WatchDrawer | `models.watch` | insert_anything.py | omnitry | 27 |
 | `sd_upscale` | SdUpscale | Upscaler | `models.upscale` | sd_upscale.py | omnitry | 14 |
 
-To swap a model: add a runner file, an entry in `MODELS`, an adapter class for its job in models.py, and name it in the config. No call site changes. Differences between models that the steps need are flags on the adapter (`sees_whole_body`, `redraws_hem`, `reads_text`), not tests on the model's name.
+To swap a model: add a runner file, an entry in `MODELS`, an adapter class for its job in models.py, and name it in the config. No call site changes. Differences between models that the steps need are flags on the adapter (`sees_whole_body`, `redraws_hem`, `reads_text`, `draws_fit`), not tests on the model's name.
 
 | Join | What breaks it | What happens then |
 |---|---|---|
 | Steps → models.py (`interface`) | An adapter builds different job fields than before | The cache key changes and every picture is drawn again. `tests/test_models.py` pins the job fields of every adapter |
+| Trouser fit (`items.fit` → details → spec → `params.fit`) | A drawer without `draws_fit` is the only one left | For a non-regular fit only drawers that can draw it are tried, so FASHN is skipped; if FastFit fails, the bottom step fails. Regular pants keep their old hash and cache key |
 | `run_model` cache key | It includes the runner file's digest | Any edit to a runner redraws every picture that used it (seen on 22 Dec: the sleeves ran again) |
 | `run_model` → GPU | Someone else takes memory after the batch started | Waits up to 15 min (`wait_for_vram_min`), then the step fails; the batch retries later |
 | Runner process | Crash, hang, out of memory | Killed after `load_timeout_s` + `job_timeout_s` per image; one retry; then the step fails |

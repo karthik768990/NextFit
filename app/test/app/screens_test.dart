@@ -138,11 +138,24 @@ void main() {
       await t.shot('3_home_picture');
     }
     await t.tab('Week');
-    expect(find.text('Monday'), findsOneWidget);
+    expect(find.text('Today, Thursday'), findsOneWidget, reason: 'the week opens on today');
     await t.shot('4_week');
+    await t.drag(find.byType(PageView), const Offset(-300, 0));
+    await t.settle();
+    expect(find.text('Friday'), findsOneWidget, reason: 'swiping goes to the next day');
+    await t.tap(find.text('Mon'));
+    await t.settle();
+    expect(find.text('Monday'), findsOneWidget, reason: 'a day dot jumps to its day');
     await t.tab('Wardrobe');
     expect(find.text('Tops (8)'), findsOneWidget);
     await t.shot('5_wardrobe');
+    await t.tap(find.text('Pants'));
+    await t.settle();
+    expect(find.text('Tops (8)'), findsNothing, reason: 'a tab shows only its type');
+    expect(find.textContaining('shirt'), findsNothing);
+    await t.shot('5b_wardrobe_pants');
+    await t.tap(find.text('All'));
+    await t.settle();
     await t.tap(find.text('shirt0'));
     await t.settle();
     expect(find.text('Edit item'), findsOneWidget);
@@ -219,7 +232,14 @@ void main() {
     expect(find.text('You are away'), findsOneWidget);
     await t.shot('17_away');
     await t.tab('Week');
-    expect(find.text('Away'), findsNWidgets(3));
+    for (final d in ['Tue', 'Wed', 'Thu']) {
+      await t.tap(find.text(d));
+      await t.settle();
+      expect(find.text('Away'), findsOneWidget, reason: '$d is away');
+    }
+    await t.tap(find.text('Fri'));
+    await t.settle();
+    expect(find.text('Away'), findsNothing);
     await t.tab('Home');
     await t.tap(find.text("I'm back"));
     await t.settle();
@@ -426,7 +446,7 @@ void main() {
   testWidgets('clothes land one after the other, and nothing moves when animations are off', (t) async {
     final w = await t.start(DateTime(2026, 12, 31, 8));
     await t.tab('Home');
-    await t.tap(find.text('Week'));
+    await t.tap(find.text('Wardrobe'));
     double seen(String day) => t.widget<FadeTransition>(find.ancestor(of: find.text(day), matching: find.byType(FadeTransition)).first).opacity.value;
     await t.pump();
     await t.runAsync(() => Future.delayed(const Duration(milliseconds: 60)));
@@ -435,16 +455,16 @@ void main() {
     for (var i = 0; i < 12; i++) {
       await t.pump(const Duration(milliseconds: 60));
       if (i == 3) {
-        expect(seen('Monday'), greaterThan(seen('Wednesday')));
+        expect(seen('shirt0'), greaterThan(seen('shirt3')));
       }
-      shares.add(seen('Wednesday'));
+      shares.add(seen('shirt3'));
     }
     expect(shares.last, 1);
     expect(shares, [...shares]..sort());
     t.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
     await t.tab('Home');
-    await t.tab('Week');
+    await t.tab('Wardrobe');
     expect(t.hasRunningAnimations, false);
     await t.end(w);
   });

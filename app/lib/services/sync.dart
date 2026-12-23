@@ -72,7 +72,7 @@ class Sync {
 
   Map<String, dynamic> details(ItemRow i) => {
         'name': i.name, 'categoryId': i.categoryId, 'lab': [i.labL, i.labA, i.labB], 'tone': i.tone, 'toneOverridden': i.toneOverridden,
-        'typeGuess': i.typeGuess, 'canLayer': i.canLayer, 'needsIroning': i.needsIroning,
+        'typeGuess': i.typeGuess, 'canLayer': i.canLayer, 'needsIroning': i.needsIroning, 'fit': i.fit,
       };
 
   Future<void> _uploads() async {
@@ -272,7 +272,8 @@ class Sync {
             id: id, categoryId: d['categoryId'] ?? 'shirt', name: d['name'] ?? i['description'], photoPath: photos[id]!.$1, cutoutPath: Value(photos[id]!.$2),
             labL: Value((lab[0] as num).toDouble()), labA: Value((lab[1] as num).toDouble()), labB: Value((lab[2] as num).toDouble()),
             tone: d['tone'] ?? 'medium', toneOverridden: Value(d['toneOverridden'] ?? false), typeGuess: Value(d['typeGuess']), description: Value(i['description']),
-            canLayer: Value(d['canLayer'] ?? false), needsIroning: Value(d['needsIroning'] ?? false), active: Value(i['active']), upload: const Value(Upload.done)));
+            canLayer: Value(d['canLayer'] ?? false), needsIroning: Value(d['needsIroning'] ?? false), active: Value(i['active']), upload: const Value(Upload.done),
+            fit: Value(fits.contains(d['fit']) ? d['fit'] as String : 'regular')));
       }
       if (b == null) return;
       for (final c in b['categories'] as List? ?? []) {

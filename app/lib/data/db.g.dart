@@ -407,6 +407,16 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         requiredDuringInsert: false,
         defaultValue: const Constant(0),
       ).withConverter<Upload>($ItemsTable.$converterupload);
+  static const VerificationMeta _fitMeta = const VerificationMeta('fit');
+  @override
+  late final GeneratedColumn<String> fit = GeneratedColumn<String>(
+    'fit',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('regular'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -426,6 +436,7 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
     active,
     removed,
     upload,
+    fit,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -551,6 +562,12 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
         removed.isAcceptableOrUnknown(data['removed']!, _removedMeta),
       );
     }
+    if (data.containsKey('fit')) {
+      context.handle(
+        _fitMeta,
+        fit.isAcceptableOrUnknown(data['fit']!, _fitMeta),
+      );
+    }
     return context;
   }
 
@@ -630,6 +647,10 @@ class $ItemsTable extends Items with TableInfo<$ItemsTable, ItemRow> {
           data['${effectivePrefix}upload'],
         )!,
       ),
+      fit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fit'],
+      )!,
     );
   }
 
@@ -660,6 +681,9 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
   final bool active;
   final bool removed;
   final Upload upload;
+
+  /// Pants only: how they are drawn. 'regular' draws them as before; also 'slim', 'straight', 'loose' ([fits]).
+  final String fit;
   const ItemRow({
     required this.id,
     required this.categoryId,
@@ -678,6 +702,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     required this.active,
     required this.removed,
     required this.upload,
+    required this.fit,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -705,6 +730,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     {
       map['upload'] = Variable<int>($ItemsTable.$converterupload.toSql(upload));
     }
+    map['fit'] = Variable<String>(fit);
     return map;
   }
 
@@ -731,6 +757,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       active: Value(active),
       removed: Value(removed),
       upload: Value(upload),
+      fit: Value(fit),
     );
   }
 
@@ -759,6 +786,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       upload: $ItemsTable.$converterupload.fromJson(
         serializer.fromJson<int>(json['upload']),
       ),
+      fit: serializer.fromJson<String>(json['fit']),
     );
   }
   @override
@@ -784,6 +812,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       'upload': serializer.toJson<int>(
         $ItemsTable.$converterupload.toJson(upload),
       ),
+      'fit': serializer.toJson<String>(fit),
     };
   }
 
@@ -805,6 +834,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     bool? active,
     bool? removed,
     Upload? upload,
+    String? fit,
   }) => ItemRow(
     id: id ?? this.id,
     categoryId: categoryId ?? this.categoryId,
@@ -823,6 +853,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     active: active ?? this.active,
     removed: removed ?? this.removed,
     upload: upload ?? this.upload,
+    fit: fit ?? this.fit,
   );
   ItemRow copyWithCompanion(ItemsCompanion data) {
     return ItemRow(
@@ -853,6 +884,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
       active: data.active.present ? data.active.value : this.active,
       removed: data.removed.present ? data.removed.value : this.removed,
       upload: data.upload.present ? data.upload.value : this.upload,
+      fit: data.fit.present ? data.fit.value : this.fit,
     );
   }
 
@@ -875,7 +907,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           ..write('needsIroning: $needsIroning, ')
           ..write('active: $active, ')
           ..write('removed: $removed, ')
-          ..write('upload: $upload')
+          ..write('upload: $upload, ')
+          ..write('fit: $fit')
           ..write(')'))
         .toString();
   }
@@ -899,6 +932,7 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
     active,
     removed,
     upload,
+    fit,
   );
   @override
   bool operator ==(Object other) =>
@@ -920,7 +954,8 @@ class ItemRow extends DataClass implements Insertable<ItemRow> {
           other.needsIroning == this.needsIroning &&
           other.active == this.active &&
           other.removed == this.removed &&
-          other.upload == this.upload);
+          other.upload == this.upload &&
+          other.fit == this.fit);
 }
 
 class ItemsCompanion extends UpdateCompanion<ItemRow> {
@@ -941,6 +976,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
   final Value<bool> active;
   final Value<bool> removed;
   final Value<Upload> upload;
+  final Value<String> fit;
   final Value<int> rowid;
   const ItemsCompanion({
     this.id = const Value.absent(),
@@ -960,6 +996,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.active = const Value.absent(),
     this.removed = const Value.absent(),
     this.upload = const Value.absent(),
+    this.fit = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ItemsCompanion.insert({
@@ -980,6 +1017,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     this.active = const Value.absent(),
     this.removed = const Value.absent(),
     this.upload = const Value.absent(),
+    this.fit = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        categoryId = Value(categoryId),
@@ -1004,6 +1042,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Expression<bool>? active,
     Expression<bool>? removed,
     Expression<int>? upload,
+    Expression<String>? fit,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1024,6 +1063,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       if (active != null) 'active': active,
       if (removed != null) 'removed': removed,
       if (upload != null) 'upload': upload,
+      if (fit != null) 'fit': fit,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1046,6 +1086,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
     Value<bool>? active,
     Value<bool>? removed,
     Value<Upload>? upload,
+    Value<String>? fit,
     Value<int>? rowid,
   }) {
     return ItemsCompanion(
@@ -1066,6 +1107,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
       active: active ?? this.active,
       removed: removed ?? this.removed,
       upload: upload ?? this.upload,
+      fit: fit ?? this.fit,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1126,6 +1168,9 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
         $ItemsTable.$converterupload.toSql(upload.value),
       );
     }
+    if (fit.present) {
+      map['fit'] = Variable<String>(fit.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1152,6 +1197,7 @@ class ItemsCompanion extends UpdateCompanion<ItemRow> {
           ..write('active: $active, ')
           ..write('removed: $removed, ')
           ..write('upload: $upload, ')
+          ..write('fit: $fit, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3688,6 +3734,7 @@ typedef $$ItemsTableCreateCompanionBuilder = ItemsCompanion Function({
   Value<bool> active,
   Value<bool> removed,
   Value<Upload> upload,
+  Value<String> fit,
   Value<int> rowid,
 });
 typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
@@ -3708,6 +3755,7 @@ typedef $$ItemsTableUpdateCompanionBuilder = ItemsCompanion Function({
   Value<bool> active,
   Value<bool> removed,
   Value<Upload> upload,
+  Value<String> fit,
   Value<int> rowid,
 });
 
@@ -3804,6 +3852,11 @@ class $$ItemsTableFilterComposer extends Composer<_$AppDb, $ItemsTable> {
         column: $table.upload,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get fit => $composableBuilder(
+    column: $table.fit,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $$ItemsTableOrderingComposer extends Composer<_$AppDb, $ItemsTable> {
@@ -3898,6 +3951,11 @@ class $$ItemsTableOrderingComposer extends Composer<_$AppDb, $ItemsTable> {
     column: $table.upload,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get fit => $composableBuilder(
+    column: $table.fit,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ItemsTableAnnotationComposer extends Composer<_$AppDb, $ItemsTable> {
@@ -3968,6 +4026,9 @@ class $$ItemsTableAnnotationComposer extends Composer<_$AppDb, $ItemsTable> {
 
   GeneratedColumnWithTypeConverter<Upload, int> get upload =>
       $composableBuilder(column: $table.upload, builder: (column) => column);
+
+  GeneratedColumn<String> get fit =>
+      $composableBuilder(column: $table.fit, builder: (column) => column);
 }
 
 class $$ItemsTableTableManager
@@ -4015,6 +4076,7 @@ class $$ItemsTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<bool> removed = const Value.absent(),
                 Value<Upload> upload = const Value.absent(),
+                Value<String> fit = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion(
                 id: id,
@@ -4034,6 +4096,7 @@ class $$ItemsTableTableManager
                 active: active,
                 removed: removed,
                 upload: upload,
+                fit: fit,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4055,6 +4118,7 @@ class $$ItemsTableTableManager
                 Value<bool> active = const Value.absent(),
                 Value<bool> removed = const Value.absent(),
                 Value<Upload> upload = const Value.absent(),
+                Value<String> fit = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ItemsCompanion.insert(
                 id: id,
@@ -4074,6 +4138,7 @@ class $$ItemsTableTableManager
                 active: active,
                 removed: removed,
                 upload: upload,
+                fit: fit,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

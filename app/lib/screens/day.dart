@@ -28,7 +28,7 @@ class DayBody extends ConsumerWidget {
                           ? GestureDetector(
                               onTap: () => Navigator.push(context, PageRouteBuilder(transitionDuration: const Duration(milliseconds: 420), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child), pageBuilder: (_, _, _) => _FullPicture(v))),
                               child: AspectRatio(aspectRatio: 848 / 1264, child: Photo(v.row.renderPath, fit: BoxFit.cover, label: 'You in this outfit')))
-                          : v.row.renderStatus == 'waiting' ? Sheen(child: _FlatLay(v)) : _FlatLay(v))))),
+                          : v.row.renderStatus == 'waiting' ? Sheen(child: FlatLay(v)) : FlatLay(v))))),
       if (v.row.renderPath == null) Padding(padding: const EdgeInsets.only(top: 8), child: _RenderState(v.row)),
       const SizedBox(height: 16),
       if (planned && iron != null) ...[
@@ -119,8 +119,9 @@ Future<void> openItem(BuildContext context, WidgetRef ref, String id) async {
 }
 
 /// The clothes laid out next to each other, the way you would put them on the bed. They land one after the other.
-class _FlatLay extends StatelessWidget {
-  const _FlatLay(this.v);
+/// The item photos laid out flat, while there is no picture of you in the outfit.
+class FlatLay extends StatelessWidget {
+  const FlatLay(this.v, {super.key});
   final DayView v;
   @override
   Widget build(BuildContext context) {

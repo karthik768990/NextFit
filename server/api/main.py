@@ -255,7 +255,11 @@ class RenderIn(BaseModel):
 
 
 def outfit_hash(person, parts):
-    key = [RENDER_VERSION, person, {s: (r["photo_hash"], r["description"]) for s, r in parts.items()}]
+    """Same inputs, same picture. The fit of pants counts only when it is not regular, so regular pants keep their hash."""
+    def part(s, r):
+        fit = json.loads(r["details"] or "{}").get("fit", "regular") if s == "bottom" else "regular"
+        return (r["photo_hash"], r["description"]) + ((fit,) if fit != "regular" else ())
+    key = [RENDER_VERSION, person, {s: part(s, r) for s, r in parts.items()}]
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:24]
 
 

@@ -20,13 +20,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from api.settings import DATA, GPU_COMMAND, SERVER  # noqa: E402
-from worker.main import NEED_GB, free_gb, kind_of, pause_left_over, pause_running  # noqa: E402
+from worker.main import NEED_GB, fit_of, free_gb, kind_of, pause_left_over, pause_running  # noqa: E402
 
 
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     for k in ("top", "bottom", "shoes", "layer", "watch", "top-text"):
         a.add_argument(f"--{k}")
+    a.add_argument("--fit", choices=("regular", "slim", "straight", "loose"), help="trouser fit (default: the item's own)")
     a.add_argument("--minutes", type=int, default=25, help="longest pause of other GPU jobs (1-60)")
     a.add_argument("--list", action="store_true", help="show the items and their ids")
     a.add_argument("--clean", action="store_true", help="remove the test pictures")
@@ -66,6 +67,8 @@ def main():
             text = f"an open unbuttoned {text.removeprefix('a ')} worn over a t-shirt"
         key = f"{row['id']}-{slot}"
         spec["garments"][key] = {"file": str(DATA / "items" / row["id"] / row["file"]), "category": slot, "description": text}
+        if slot == "bottom":
+            spec["garments"][key]["fit"] = o.fit or fit_of(row)
         outfit[slot], rows[slot] = key, row
     if kind_of(rows.get("layer") or rows["top"]) == "shirt":
         outfit["roll"] = True

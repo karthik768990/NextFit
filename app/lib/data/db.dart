@@ -11,6 +11,9 @@ class Categories extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// The fits a pair of pants can have, in the order the app offers them.
+const fits = ['regular', 'slim', 'straight', 'loose'];
+
 /// Upload state of an item. The server needs the photo before it can draw it.
 enum Upload { photo, details, done }
 
@@ -33,6 +36,9 @@ class Items extends Table {
   BoolColumn get active => boolean().withDefault(const Constant(true))();
   BoolColumn get removed => boolean().withDefault(const Constant(false))();
   IntColumn get upload => intEnum<Upload>().withDefault(const Constant(0))();
+
+  /// Pants only: how they are drawn. 'regular' draws them as before; also 'slim', 'straight', 'loose' ([fits]).
+  TextColumn get fit => text().withDefault(const Constant('regular'))();
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -118,7 +124,13 @@ class AppDb extends _$AppDb {
   AppDb.onPhone() : super(driftDatabase(name: 'nextfit', native: const DriftNativeOptions(shareAcrossIsolates: true)));
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// 1 → 2: the fit of pants. Every older item gets 'regular', so nothing is drawn differently.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(onUpgrade: (m, from, to) async {
+        if (from < 2) await m.addColumn(items, items.fit);
+      });
 
   Future<String?> read(String key) async => (await (select(kv)..where((t) => t.key.equals(key))).getSingleOrNull())?.value;
   Future<void> write(String key, String? value) async => value == null

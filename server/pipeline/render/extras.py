@@ -101,6 +101,17 @@ def underpaint(now, labels, rolled, mask):
     return out
 
 
+FLAT = 8.0  # detail FLUX must add on the painted forearms; a try left as flat paint scored 5.9, drawn arms 10.8-13.2 (23 Dec)
+
+
+def painted_detail(start, after, mask):
+    """How much detail a try drew where the underpaint left flat skin: mean edge strength there. Low means FLUX kept the paint."""
+    def edges(x):
+        return np.abs(cv2.Laplacian(cv2.cvtColor(x, cv2.COLOR_RGB2GRAY), cv2.CV_64F))
+    flat = (mask > 0) & (cv2.blur(edges(start), (9, 9)) < 1.5) & (cv2.cvtColor(start, cv2.COLOR_RGB2HSV)[..., 1] > 60)
+    return float(edges(after)[flat].mean()) if flat.sum() > 500 else FLAT
+
+
 def _fill(views, tag, mask_of, prompt_of, seeds, cfg, vision, work, init_of=None, strength=1.0):
     """One FLUX Fill round on each view's close-up ("now", SIZE). Returns {view: [(try record, close-up, its labels)]}.
 
@@ -163,9 +174,12 @@ def sleeves(group, state, cfg, vision, work):
                   seeds, cfg, vision, work, init_of=lambda v, m: underpaint(v["now"], v["labels"], v["arms"], m), strength=0.9)
     for n, results in first.items():
         good = []
+        start = read_rgb(views[n]["dir"] / "forearms_in.png")
+        mask = np.asarray(Image.open(views[n]["dir"] / "forearms_mask.png"))
         for t, after, new in results:
             t["bare"] = round(bare(views[n], new), 3)
-            t["problems"] = ["forearm still covered"] if t["bare"] < 0.5 else []
+            t["detail"] = round(painted_detail(start, after, mask), 2)
+            t["problems"] = [p for p, bad in (("forearm still covered", t["bare"] < 0.5), ("forearm left as flat paint", t["detail"] < FLAT)) if bad]
             if not t["problems"]:
                 good.append((t["bare"], after, new))
         if good:

@@ -40,6 +40,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "helper", helper)
     monkeypatch.setattr(wm, "GPU_COMMAND", str(tmp_path / "no-such-command"))
     monkeypatch.setattr(wm, "PAUSE_STATE", tmp_path / "state.json")
+    monkeypatch.setattr(wm, "pause_running", lambda: False)  # a real test render may be pausing the GPU right now
     monkeypatch.setattr(wm, "SHM", tmp_path / "shm")  # never the real one: a batch may be running on this machine
     with TestClient(main.app, headers={"Authorization": "Bearer secret"}) as c:
         yield c, main, wm, tmp_path
@@ -283,3 +284,27 @@ def test_watches_are_silver_or_black():
     assert describe("watch", (70, 1, 2)) == "silver metal link wristwatch"
     assert describe("watch", (15, 0, 0)) == "black metal link wristwatch"
     assert describe("watch", (60, 10, 40)).startswith("khaki") or "silver" not in describe("watch", (60, 10, 40))
+
+
+def test_fit_of_pants_reaches_the_batch_and_only_changes_non_regular_pictures(env, monkeypatch):
+    c, _, wm, _ = env
+    wardrobe(c)
+    monkeypatch.setattr(wm, "free_gb", lambda: 40)
+    specs, inner = [], fake_run(env)
+
+    def run(cmd, minutes):
+        specs.append(json.loads((env[3] / "batches" / cmd[-1] / "spec.json").read_text()))
+        return inner(cmd, minutes)
+    monkeypatch.setattr(wm, "run", run)
+    before = c.post("/render", json={"outfits": [outfit()]}).json()["jobs"][0]["hash"]
+    bottom = outfit()["bottomId"]
+    item = next(i for i in c.get("/items").json() if i["id"] == bottom)
+    assert c.put(f"/items/{bottom}", json={"slot": "bottom", "description": item["description"], "details": {"fit": "regular"}}).status_code == 200
+    assert c.post("/render", json={"outfits": [outfit()]}).json()["jobs"][0]["hash"] == before, "regular pants keep their picture"
+    assert c.put(f"/items/{bottom}", json={"slot": "bottom", "description": item["description"], "details": {"fit": "slim"}}).status_code == 200
+    slim = c.post("/render", json={"outfits": [outfit()]}).json()["jobs"][0]["hash"]
+    assert slim != before, "a new fit is a new picture"
+    step(wm)
+    spec = next(s for s in specs if any(o["id"] == slim for o in s["outfits"]))
+    o = next(o for o in spec["outfits"] if o["id"] == slim)
+    assert spec["garments"][o["bottom"]]["fit"] == "slim"

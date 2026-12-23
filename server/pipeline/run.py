@@ -33,7 +33,8 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
     records, todo = {}, []
     for o in outfits:
         files = [Path(garments[o[k]]["file"]) for k in PARTS if o.get(k)]
-        texts = [garments[o[k]]["description"] for k in ("top", "layer") if o.get(k)] + [bool(o.get("roll"))]
+        texts = [garments[o[k]]["description"] for k in ("top", "layer") if o.get(k)] + [bool(o.get("roll"))] \
+            + [f for k in ("bottom",) if o.get(k) and (f := garments[o[k]].get("fit", "regular")) != "regular"]
         sig = digest(Path(person_file), *files, texts, {k: cfg[k] for k in ("ingest", "render", "checks", "finish")}, *CODE)
         f = out_dir / o["id"] / "record.json"
         old = json.loads(f.read_text()) if f.exists() else {}
@@ -52,7 +53,7 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
                 if o.get(k) and o[k] not in ready:
                     g = garments[o[k]]
                     folder = clean_garment(g["file"], g["category"], cfg, vision, cache / "ingest")
-                    ready[o[k]] = (folder, json.loads((folder / "info.json").read_text()), g["description"])
+                    ready[o[k]] = (folder, {**json.loads((folder / "info.json").read_text()), "fit": g.get("fit", "regular")}, g["description"])
         t0 = time.time()
         states = render([o for o, _ in todo], person, ready, cfg, vision, out_dir, cache / "raw")
         wall = time.time() - t0

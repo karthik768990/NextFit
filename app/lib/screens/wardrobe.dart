@@ -84,24 +84,47 @@ class WardrobeScreen extends ConsumerWidget {
       ])
         if (n < want) '$n of $want $what',
     ];
-    final groups = {for (final s in [Slot.top, Slot.bottom, Slot.footwear, Slot.watch]) s: rows.where((r) => cats[r.categoryId]!.slot == s).toList()};
-    const titles = {Slot.top: 'Tops', Slot.bottom: 'Pants', Slot.footwear: 'Footwear', Slot.watch: 'Watches'};
-    return CustomScrollView(slivers: [
+    final groups = {for (final s in _titles.keys) s: rows.where((r) => cats[r.categoryId]!.slot == s).toList()};
+    Widget grid(List<ItemRow> items, double size) => SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: size, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.72),
+            itemCount: items.length, itemBuilder: (_, n) => Appear(n, child: _Tile(items[n], cats[items[n].categoryId]!))));
+    const end = SliverToBoxAdapter(child: SizedBox(height: 190));
+    final all = CustomScrollView(key: const PageStorageKey('All'), slivers: [
       if (need.isNotEmpty)
         SliverPadding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), sliver: SliverToBoxAdapter(child: Notice('For a full week you still need more clothes. You have ${need.join(', ')}.', icon: Icons.checkroom))),
       for (final MapEntry(key: s, value: items) in groups.entries)
         if (items.isNotEmpty) ...[
-          SliverPadding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), sliver: SliverToBoxAdapter(child: Text('${titles[s]} (${items.length})', style: t.textTheme.titleMedium))),
-          SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 180, mainAxisSpacing: 12, crossAxisSpacing: 12, childAspectRatio: 0.72),
-                  itemCount: items.length, itemBuilder: (_, n) => Appear(n, child: _Tile(items[n], cats[items[n].categoryId]!)))),
+          SliverPadding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), sliver: SliverToBoxAdapter(child: Text('${_titles[s]} (${items.length})', style: t.textTheme.titleMedium))),
+          grid(items, 180),
         ],
-      const SliverToBoxAdapter(child: SizedBox(height: 190)),
+      end,
     ]);
+    Widget only(Slot s) => groups[s]!.isEmpty
+        ? Center(child: Padding(padding: const EdgeInsets.all(32), child: Text('No ${_titles[s]!.toLowerCase()} yet. Add them with the + button.', textAlign: TextAlign.center)))
+        : CustomScrollView(key: PageStorageKey(s), slivers: [const SliverToBoxAdapter(child: SizedBox(height: 12)), grid(groups[s]!, 240), end]);
+    Widget label(String name, int n) => Tab(
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(name), const SizedBox(width: 6),
+          Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+              decoration: BoxDecoration(color: t.colorScheme.secondaryContainer, borderRadius: BorderRadius.circular(10)),
+              child: Text('$n', style: t.textTheme.labelSmall?.copyWith(color: t.colorScheme.onSecondaryContainer))),
+        ]));
+    return DefaultTabController(
+        length: 1 + _titles.length,
+        child: Column(children: [
+          TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+            label('All', rows.length),
+            for (final MapEntry(key: s, value: name) in _titles.entries) label(name, groups[s]!.length),
+          ]),
+          Expanded(child: TabBarView(children: [all, for (final s in _titles.keys) only(s)])),
+        ]));
   }
 }
+
+const _titles = {Slot.top: 'Tops', Slot.bottom: 'Pants', Slot.footwear: 'Footwear', Slot.watch: 'Watches'};
 
 class _Tile extends StatelessWidget {
   const _Tile(this.r, this.c);

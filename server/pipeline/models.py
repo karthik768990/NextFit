@@ -25,13 +25,16 @@ class GarmentDrawer(Model):
     sees_whole_body = False  # for shoes: needs the whole body, not a close-up, to find the feet
     redraws_hem = False      # drawing trousers, it also redraws the hem of the top (the paste-back must undo that)
     reads_text = False       # uses the garment's description
+    draws_fit = False        # can draw trousers slim, straight or loose ("params": {"fit": ...})
 
-    def jobs(self, person, garment, slot, seeds, item, description=None, keep_mask=None):
+    def jobs(self, person, garment, slot, seeds, item, description=None, keep_mask=None, fit=None):
         job = {"person": str(person), "garments": [str(garment)], "slot": slot}
         if description is not None:
             job["description"] = description
         if keep_mask is not None:
             job["keep_mask"] = str(keep_mask)
+        if self.draws_fit and fit not in (None, "regular"):  # regular adds nothing, so its cache key stays as it was
+            job["params"] = {"fit": fit}
         return [{**job, "seed": s, "item": item} for s in seeds]
 
 
@@ -40,7 +43,7 @@ class IdmVton(GarmentDrawer):
 
 
 class FastFit(GarmentDrawer):
-    name, sees_whole_body = "fastfit", True
+    name, sees_whole_body, draws_fit = "fastfit", True, True
 
 
 class FashnVton(GarmentDrawer):

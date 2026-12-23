@@ -47,7 +47,8 @@ def render_step(slot, key, drawers, items, cfg, vision, work):
                 keep = save_png(cv2.resize(opening, SIZE, interpolation=cv2.INTER_NEAREST), it["dir"] / "layer_open.png")
             views[i] = (canvas, labels, box, opening)
             jobs += drawer.jobs(person, it.get("image") or it["garment"] / "prepared.png", "top" if slot == "layer" else slot, seeds, i,
-                                description=it["description"] if slot in ("top", "layer") else None, keep_mask=keep)
+                                description=it["description"] if slot in ("top", "layer") else None, keep_mask=keep,
+                                fit=it["info"].get("fit") if slot == "bottom" else None)
         outputs = drawer.run(jobs, cfg, work)
         still_open = []
         for i in open_items:
@@ -150,7 +151,10 @@ def render(outfits, person, garments, cfg, vision, out_dir, work):
                 image = image if s["rolled"] else None
             items.append({"name": o["id"], "canvas": s["canvas"], "labels": s["labels"], "dir": s["dir"], "garment": folder, "info": info,
                           "description": description, "image": image})
-        for o, it, rec in zip(group, items, render_step(slot, key, M.garment_drawers(r[f"{key}_models"]), items, cfg, vision, work)):
+        drawers = M.garment_drawers(r[f"{key}_models"])
+        if key == "bottom" and any(it["info"].get("fit", "regular") != "regular" for it in items):
+            drawers = [d for d in drawers if d.draws_fit] or drawers  # a fallback that cannot draw the fit would make it regular
+        for o, it, rec in zip(group, items, render_step(slot, key, drawers, items, cfg, vision, work)):
             state[o["id"]].update(canvas=it["canvas"], labels=it["labels"])
             state[o["id"]]["steps"].append({**rec, "garment": o[key]})
     if r.get("roll_sleeves", True):

@@ -29,6 +29,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
   late final name = TextEditingController(text: row?.name ?? widget.name), description = TextEditingController(text: row?.description);
   late String? categoryId = row?.categoryId, cutout = row?.cutoutPath, typeGuess = row?.typeGuess;
   late Tone tone = byName(Tone.values, row?.tone, Tone.medium);
+  late String fit = row?.fit ?? 'regular';
   late bool toneSet = row?.toneOverridden ?? false, canLayer = row?.canLayer ?? false, iron = row?.needsIroning ?? false, active = row?.active ?? true;
   late List<double> lab = row == null ? [50, 0, 0] : [row!.labL, row!.labA, row!.labB];
   late Upload upload = row?.upload ?? Upload.photo;
@@ -113,10 +114,11 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
     final ok = await act(context, () async {
       if (categoryId == null) throw const FormatException('Choose what kind of item this is.');
       if (name.text.trim().isEmpty) throw const FormatException('Give the item a name.');
+      final cats = await core.categories();
       await core.saveItem(ItemsCompanion.insert(
           id: id, categoryId: categoryId!, name: name.text.trim(), photoPath: photoPath, cutoutPath: Value(cutout), labL: Value(lab[0]), labA: Value(lab[1]), labB: Value(lab[2]),
           tone: tone.name, toneOverridden: Value(toneSet), typeGuess: Value(typeGuess), description: Value(description.text.trim()), canLayer: Value(canLayer), needsIroning: Value(iron),
-          active: Value(active), upload: Value(upload == Upload.done ? Upload.details : upload)));
+          fit: Value(cats[categoryId]?.slot == Slot.bottom ? fit : 'regular'), active: Value(active), upload: Value(upload == Upload.done ? Upload.details : upload)));
     });
     if (ok && mounted) Navigator.pop(context);
   }
@@ -155,6 +157,13 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text('Light (silver) watches go with dark tops, dark (black) ones with light and medium tops. The tone above says which this one is.', style: t.bodyMedium)),
+          if (c?.slot == Slot.bottom) ...[
+            const SizedBox(height: 8),
+            Text('Fit', style: t.titleSmall), const SizedBox(height: 8),
+            SegmentedButton<String>(
+                segments: [for (final f in fits) ButtonSegment(value: f, label: Text(fitName(f)))], selected: {fit}, onSelectionChanged: (s) => setState(() => fit = s.first)),
+            Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(fitHelp(fit), style: t.bodySmall)),
+          ],
           if (c?.slot == Slot.top)
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Can be a layer'), subtitle: const Text('Worn open over a T-shirt'), value: canLayer, onChanged: (v) => setState(() => canLayer = v)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('In use'), subtitle: const Text('Off: in the laundry, broken or out of season'), value: active, onChanged: (v) => setState(() => active = v)),
@@ -171,3 +180,12 @@ const _words = {
   'shirt': 'button-up shirt with collar and front buttons', 'tshirt': 't-shirt', 'sweatshirt': 'crew-neck sweatshirt', 'hoodie': 'hoodie', 'cotton_pants': 'cotton trousers',
   'jeans': 'jeans', 'cargo': 'cargo trousers', 'sneaker': 'sneakers', 'slipper': 'leather slippers', 'boots': 'boots', 'shoes': 'leather shoes', 'watch': 'wristwatch',
 };
+
+String fitName(String f) => const {'regular': 'Regular', 'slim': 'Slim', 'straight': 'Straight', 'loose': 'Loose'}[f] ?? f;
+
+String fitHelp(String f) => const {
+      'regular': 'Drawn as in the photo of the pants. Change it only if the picture looks wrong.',
+      'slim': 'Close to the leg, narrowing to the ankle.',
+      'straight': 'The same width from knee to hem.',
+      'loose': 'Roomy, wider at the hem.',
+    }[f] ?? '';

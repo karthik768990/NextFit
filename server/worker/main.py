@@ -19,6 +19,7 @@ from api import db
 from api.settings import DATA, GPU_COMMAND, KEEP_DAYS, KEEP_STEP_DAYS, MIN_FREE_DISK_GB, PAUSE_STATE, SERVER, make_dirs
 
 BATCH = 6
+FITS = ("regular", "slim", "straight", "loose")
 NEED_GB = {"shoes": 28, "outfits": 28}  # free memory needed with and without a shoe still to draw; rolled sleeves and the watch use FLUX too
 MAX_MINUTES = 60
 PER_OUTFIT = 6  # minutes, worst case: the clothes, then FLUX for the sleeves and the watch
@@ -31,6 +32,12 @@ def kind_of(item):
     """The kind the owner chose in the app, else the server's guess."""
     d = json.loads(item["details"] or "{}")
     return d.get("categoryId") or json.loads(item["detected"] or "{}").get("type")
+
+
+def fit_of(item):
+    """Pants: regular, slim, straight or loose, as set in the app. Anything else is drawn regular."""
+    fit = json.loads(item["details"] or "{}").get("fit")
+    return fit if fit in FITS else "regular"
 
 
 def limit_minutes(shoes, outfits):
@@ -118,7 +125,8 @@ def do_batch(chosen, shoes):
             text = x["description"]
             if slot == "layer" and "open" not in text:
                 text = f"an open unbuttoned {text.removeprefix('a ')} worn over a t-shirt"
-            spec["garments"][f"{x['id']}-{slot}"] = {"file": str(DATA / "items" / x["id"] / x["file"]), "category": slot, "description": text}
+            spec["garments"][f"{x['id']}-{slot}"] = {"file": str(DATA / "items" / x["id"] / x["file"]), "category": slot, "description": text,
+                                                       **({"fit": fit_of(x)} if slot == "bottom" else {})}
             out[slot] = f"{x['id']}-{slot}"
         shows = rows.get("layer") or rows.get("top")
         if r["kind"] == "outfit" and shows is not None and kind_of(shows) == "shirt":

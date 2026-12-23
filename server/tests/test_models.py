@@ -29,6 +29,14 @@ def test_garment_jobs_as_before():
         assert M.get(name, "garment").jobs(P, G, slot, [2026], 1) == [{"person": str(P), "garments": [str(G)], "slot": slot, "seed": 2026, "item": 1}]
 
 
+def test_fit_goes_only_to_a_drawer_that_can_draw_it():
+    base = {"person": str(P), "garments": [str(G)], "slot": "bottom", "seed": 1, "item": 0}
+    fastfit, fashn = M.get("fastfit", "garment"), M.get("fashn", "garment")
+    assert fastfit.jobs(P, G, "bottom", [1], 0, fit="regular") == [base], "regular keeps the old cache key"
+    assert fastfit.jobs(P, G, "bottom", [1], 0, fit="slim") == [{**base, "params": {"fit": "slim"}}]
+    assert fashn.jobs(P, G, "bottom", [1], 0, fit="slim") == [base] and not fashn.draws_fit
+
+
 def test_inpaint_jobs_as_before():
     base = {"person": str(P), "garments": [str(P)], "slot": "sleeves", "mask": str(MASK), "description": "bare forearms"}
     assert M.get("flux_fill", "inpaint").jobs(P, MASK, "bare forearms", [123], 2) == [{**base, "seed": 123, "item": 2}]
