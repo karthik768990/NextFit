@@ -154,6 +154,13 @@ void main() {
     expect(find.text('Tops (8)'), findsNothing, reason: 'a tab shows only its type');
     expect(find.textContaining('shirt'), findsNothing);
     await t.shot('5b_wardrobe_pants');
+    await t.tap(find.text('chino0'));
+    await t.settle();
+    await t.scrollUntilVisible(find.text('Fit'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.text('Slim'), findsOneWidget, reason: 'pants have a fit');
+    await t.shot('6b_item_pants');
+    await t.pageBack();
+    await t.settle();
     await t.tap(find.text('All'));
     await t.settle();
     await t.tap(find.text('shirt0'));

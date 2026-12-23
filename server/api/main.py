@@ -391,17 +391,21 @@ def latest_app():
     return info if (APP_DIR / info.get("file", "")).is_file() and info.get("file") else None
 
 
-@app.get("/app/latest")
-def app_latest():
+def published_app():
+    """latest_app(), or 404 when there is none."""
     info = latest_app()
     if not info:
         raise HTTPException(404, "No app version published yet")
+    return info
+
+
+@app.get("/app/latest")
+def app_latest():
+    info = published_app()
     return {k: info[k] for k in ("version", "build", "sha256", "size", "notes")}
 
 
 @app.get("/app/apk")
 def app_apk():
-    info = latest_app()
-    if not info:
-        raise HTTPException(404, "No app version published yet")
+    info = published_app()
     return FileResponse(APP_DIR / info["file"], media_type="application/vnd.android.package-archive", filename=f"NextFit-{info['version']}.apk")

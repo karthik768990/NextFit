@@ -183,8 +183,8 @@ class Sync {
     }
   }
 
-  /// Raised when the server draws noticeably better (1.6.3: rolled sleeves and the watch; 1.6.4: better rolled sleeves; 1.6.5: the watch drawn on a wrist close-up), so the coming days are drawn again once.
-  static const pictureVersion = 4;
+  /// Raised when the server draws noticeably better (1.6.3: rolled sleeves and the watch; 1.6.4: better rolled sleeves; 1.6.5: the watch drawn on a wrist close-up; 1.7.0: the watch from its own photo, trouser fits, the logo-free body photo), so the coming days are drawn again once.
+  static const pictureVersion = 5;
 
   /// The coming days of this week are drawn again with what the server can do now. The old pictures stay until the new ones are there.
   Future<void> drawAgain() async {

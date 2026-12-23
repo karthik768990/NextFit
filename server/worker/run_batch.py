@@ -40,10 +40,14 @@ def main(batch):
     ram.mkdir(mode=0o700)
     results = {}
     try:
-        body = ram / f"body{spec['suffix']}"
-        body.write_bytes(vault("read", DATA / "mannequin" / f"{spec['mannequin']}.photo"))
-        ready, person = DATA / "mannequin" / f"{spec['mannequin']}.prepared", ram / "person"
-        if ready.exists():
+        person = ram / "person"
+        if spec.get("demo_person"):  # a public demo photo (test_render.py --person): nothing to decrypt, nothing kept
+            body, ready = Path(spec["demo_person"]), None
+        else:
+            body = ram / f"body{spec['suffix']}"
+            body.write_bytes(vault("read", DATA / "mannequin" / f"{spec['mannequin']}.photo"))
+            ready = DATA / "mannequin" / f"{spec['mannequin']}.prepared"
+        if ready and ready.exists():
             with tarfile.open(fileobj=io.BytesIO(vault("read", ready))) as t:
                 t.extractall(person, filter="data")
         cfg = load_config({"runtime": {"wait_for_vram_min": 2}})  # the worker made sure of the room; do not hold a pause for nothing
@@ -55,7 +59,7 @@ def main(batch):
             use = cfg if kind == "outfit" else load_config({"runtime": {"wait_for_vram_min": 2}, "finish": {"face_paste_back": False, "upscale": "off"}})
             outfits = [{k: v for k, v in o.items() if k != "kind"} for o in group]
             recs = run_batch(body, spec["garments"], outfits, use, ram / "out", DATA / "cache", person_cache=person)
-            if not ready.exists():
+            if ready and not ready.exists():
                 buf = io.BytesIO()
                 with tarfile.open(fileobj=buf, mode="w") as t:
                     t.add(person, ".")

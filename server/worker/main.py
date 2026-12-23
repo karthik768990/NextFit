@@ -79,6 +79,9 @@ def pause_running():
     return subprocess.run(["pgrep", "-f", "/usr/local/sbin/gpupreempt"], capture_output=True).returncode == 0
 
 
+LEFT_OVER = "Another user's GPU job is still paused. Run: sudo /usr/local/sbin/nextfit-gpu restore"  # shown in the app until the pause is undone
+
+
 def pause_left_over():
     """True when an earlier pause was never undone. Tries to undo it."""
     if not PAUSE_STATE.exists():
@@ -146,7 +149,7 @@ def do_batch(chosen, shoes):
         return wait(ids, folder, "Another drawing has the GPU paused for now")
     if pause_left_over():
         with db.connect() as c:
-            db.note(c, "pause", "Another user's GPU job is still paused. Run: sudo /usr/local/sbin/nextfit-gpu restore")
+            db.note(c, "pause", LEFT_OVER)
         return wait(ids, folder, "An earlier pause of another job has not been undone")
     if free >= need:
         cmd = [str(SERVER / "worker/run_batch.sh"), batch]
@@ -169,7 +172,7 @@ def do_batch(chosen, shoes):
     left = PAUSE_STATE.exists() and cmd[0] == "sudo" and pause_left_over()
     result = json.loads((folder / "result.json").read_text()) if (folder / "result.json").exists() else {}
     with db.connect() as c:
-        db.note(c, "pause", "Another user's GPU job is still paused. Run: sudo /usr/local/sbin/nextfit-gpu restore" if left else "")
+        db.note(c, "pause", LEFT_OVER if left else "")
         for r, rows in chosen:
             settle(c, r, rows, result.get(r["hash"]), code, folder, time.time() - t0)
     print(f"BATCH {batch}: exit {code} after {(time.time() - t0) / 60:.1f} min", flush=True)
@@ -243,7 +246,7 @@ def main():
         c.execute("UPDATE jobs SET status='queued' WHERE status='running'")
     if pause_left_over():
         with db.connect() as c:
-            db.note(c, "pause", "Another user's GPU job is still paused. Run: sudo /usr/local/sbin/nextfit-gpu restore")
+            db.note(c, "pause", LEFT_OVER)
     cleaned = None
     while not stop.is_set():
         try:

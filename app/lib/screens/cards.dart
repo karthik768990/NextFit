@@ -156,18 +156,13 @@ Future<void> offerBackground(BuildContext context, WidgetRef ref) async {
   if (await db.read('backgroundAsked') == 'yes' || (await missingPermissions()).isEmpty || !context.mounted) return;
   await db.write('backgroundAsked', 'yes');
   if (!context.mounted) return;
-  final yes = await showModalBottomSheet<bool>(
-      context: context, showDragHandle: true, isScrollControlled: true,
-      builder: (c) => SafeArea(
-          child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Let NextFit work in the background', style: Theme.of(c).textTheme.titleLarge), const SizedBox(height: 12),
-                const Text('Then your week is planned, your pictures arrive and ironing reminders come on time, also when the app is closed. Android asks you about each permission.'), const SizedBox(height: 20),
-                FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
-                TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-              ]))));
-  if (yes == true && context.mounted) await act(context, () => allowBackground(ref));
+  final yes = await askSheet(context, 'Let NextFit work in the background', bottom: 20, cross: CrossAxisAlignment.stretch, (c) => [
+        const SizedBox(height: 12),
+        const Text('Then your week is planned, your pictures arrive and ironing reminders come on time, also when the app is closed. Android asks you about each permission.'), const SizedBox(height: 20),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Allow')),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+      ]);
+  if (yes && context.mounted) await act(context, () => allowBackground(ref));
 }
 
 class AlarmCard extends StatefulWidget {

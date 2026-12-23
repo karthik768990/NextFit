@@ -4,7 +4,7 @@
   cd ~/project_playground/NextFit/server
   envs/api/.venv/bin/python deploy/test_render.py --top ID --bottom ID --shoes ID [--layer ID] [--watch ID_OR_PHOTO] [--top-text "..."]
 
-IDs are item ids (see --list). --watch also takes a photo file of a watch that is not in the app yet. --top-text tries
+IDs are item ids (see --list). --person draws on another photo, such as the demo mannequin for the docs, instead of your body photo. --watch also takes a photo file of a watch that is not in the app yet. --top-text tries
 another description for the top without changing the item. When the GPU is short of memory, other jobs are paused
 with the admin's pause command for at most --minutes. The picture lands in data/renders/test_<time>/; --clean removes
 all test pictures again.
@@ -28,6 +28,7 @@ def main():
     for k in ("top", "bottom", "shoes", "layer", "watch", "top-text"):
         a.add_argument(f"--{k}")
     a.add_argument("--fit", choices=("regular", "slim", "straight", "loose"), help="trouser fit (default: the item's own)")
+    a.add_argument("--person", help="draw on this photo instead of your body photo, e.g. docs/images/demo-mannequin.jpg")
     a.add_argument("--minutes", type=int, default=25, help="longest pause of other GPU jobs (1-60)")
     a.add_argument("--list", action="store_true", help="show the items and their ids")
     a.add_argument("--clean", action="store_true", help="remove the test pictures")
@@ -45,12 +46,17 @@ def main():
         return
     if not (o.top and o.bottom and o.shoes):
         a.error("--top, --bottom and --shoes are needed (see --list)")
-    body = c.execute("SELECT * FROM mannequin WHERE current=1").fetchone()
-    if not body:
-        sys.exit("Upload your body photo in the app first.")
     batch = time.strftime("%m%d_%H%M%S")
     outfit = {"id": f"test_{batch}", "kind": "outfit"}
-    spec = {"mannequin": body["id"], "suffix": body["suffix"], "garments": {}, "outfits": [outfit]}
+    if o.person:
+        if not Path(o.person).is_file():
+            sys.exit(f"No photo {o.person}")
+        spec = {"mannequin": "demo", "demo_person": str(Path(o.person).resolve()), "garments": {}, "outfits": [outfit]}
+    else:
+        body = c.execute("SELECT * FROM mannequin WHERE current=1").fetchone()
+        if not body:
+            sys.exit("Upload your body photo in the app first.")
+        spec = {"mannequin": body["id"], "suffix": body["suffix"], "garments": {}, "outfits": [outfit]}
     rows = {}
     for slot, value in (("top", o.top), ("bottom", o.bottom), ("footwear", o.shoes), ("layer", o.layer), ("watch", o.watch)):
         if not value:

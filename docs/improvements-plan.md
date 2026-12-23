@@ -4,14 +4,14 @@ This plan covers the six points in `improvements.md`. For each one it says what 
 
 ## Order
 
-| Step | Point | Why at this point | App release? |
-|---|---|---|---|
-| 1 | 2. architecture.md | Shows the map of the system before anything moves, so you can mark weak links first | No |
-| 2 | 3. Model interfaces | Easier once the map exists; no change in behaviour | No |
-| 3 | 4. Duplicate code | Follows the interfaces, because much of the repeated code is model-calling code | No |
-| 4 | 1. Trouser fit | New feature, built on the new interfaces | Yes |
-| 5 | 6. Week slide and wardrobe tabs | App screens only | Yes (same release as step 4: 1.7.0) |
-| 6 | 5. Docs and README pictures | Last, so the screenshots show the final screens | No |
+| Step | Point | Why at this point | App release? | Status (23 Dec) |
+|---|---|---|---|---|
+| 1 | 2. architecture.md | Shows the map of the system before anything moves, so you can mark weak links first | No | Done |
+| 2 | 3. Model interfaces | Easier once the map exists; no change in behaviour | No | Done |
+| 3 | 4. Duplicate code | Follows the interfaces, because much of the repeated code is model-calling code | No | Done. Runner files are left alone: an edit there redraws every picture |
+| 4 | 1. Trouser fit | New feature, built on the new interfaces | Yes | Done, fits approved from test renders |
+| 5 | 6. Week slide and wardrobe tabs | App screens only | Yes (same release as step 4: 1.7.0) | Done |
+| 6 | 5. Docs and README pictures | Last, so the screenshots show the final screens | No | Done, on the demo photo in `docs/images/` |
 
 Steps 1–3 must not change a single picture.
 
@@ -240,7 +240,6 @@ Where two files say the same thing today, one keeps it and the other links to it
 - **Slim fit:** the old trouser area outside the slim mask is first painted over with the background (and legs where needed), like the skin underpaint for the rolled sleeves. FastFit then draws the slim trousers on top, so they can come out narrower than the trousers in the body photo (your answer).
 - **Mannequin:** `server/data/mannequin` holds only the body photo the phone uploaded (your own photo), stored encrypted, so it can't be opened in the editor and is not for the README.
 
-## Still open
-
-1. **Fit names:** are Regular / Slim / Straight / Loose right?
-2. **Generic mannequin:** where is the generic mannequin photo for the README?
+- **Fits:** Regular / Slim / Straight / Loose, approved from test renders on 23 Dec. Straight and Loose differ only a little from Regular on trousers that are already straight-cut.
+- **Demo photo:** supplied by you on 23 Dec, kept as `docs/images/demo-mannequin.jpg`; `deploy/test_render.py --person` draws on it.
+- **Git:** from 23 Dec you make all commits; Claude Code leaves its changes in the working tree.

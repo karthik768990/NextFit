@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image, ImageCms, ImageOps
 
 from .. import colour
-from ..core import digest, log, read_rgb, save_png, write_json
+from ..core import digest, log, read_labels, read_rgb, save_png, write_json
 
 W, H = 768, 1024
 ID = {"face": 1, "hair": 2, "top": 3, "dress": 4, "skirt": 5, "pants": 6, "arms": 12, "hands": 13, "legs": 14, "feet": 15}
@@ -95,7 +95,7 @@ def clean_garment(src, category, cfg, vision, cache):
 
     def ask(op, a, name, **kw):
         res = vision(op, image=save_png(a, tmp / f"{name}_in.png"), out=tmp / f"{name}.png", **kw)
-        return res, (np.asarray(Image.open(tmp / f"{name}.png")) if (tmp / f"{name}.png").exists() else None)
+        return res, (read_labels(tmp / f"{name}.png") if (tmp / f"{name}.png").exists() else None)
 
     # Is the garment worn by someone?
     worn, want = False, [ID[x] for x in WANT.get(category, ())]

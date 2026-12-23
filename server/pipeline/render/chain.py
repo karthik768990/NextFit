@@ -4,12 +4,11 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image
 
 from .. import colour
 from ..checks.checks import best_try, check_step, dark_share
 from .. import models as M
-from ..core import digest, log, read_rgb, save_png, write_json
+from ..core import digest, log, read_labels, read_rgb, save_png, write_json
 from . import extras, rolled
 from . import regions as R
 
@@ -35,7 +34,7 @@ def render_step(slot, key, drawers, items, cfg, vision, work):
         jobs, views = [], {}
         for i in open_items:
             it = items[i]
-            canvas, labels = read_rgb(it["canvas"]), np.asarray(Image.open(it["labels"]))
+            canvas, labels = read_rgb(it["canvas"]), read_labels(it["labels"])
             # Some shoe drawers need to see the whole body to find the feet.
             close = r["crops"] and not (slot == "shoe" and drawer.sees_whole_body)
             box = R.box_for(slot, labels, close)
@@ -57,7 +56,7 @@ def render_step(slot, key, drawers, items, cfg, vision, work):
             before, old = R.cut(canvas, box), R.cut(labels, box, nearest=True)
             if r["crops"] and r["paste_back"]:  # parse the close-up again: much finer outlines than on the whole photo
                 vision("parse", image=save_png(before, it["dir"] / f"{key}_before.png"), out=it["dir"] / f"{key}_before_labels.png")
-                old = np.asarray(Image.open(it["dir"] / f"{key}_before_labels.png"))
+                old = read_labels(it["dir"] / f"{key}_before_labels.png")
             ref = it["info"]["colour"]
             median, own_dark = dark_share(read_rgb(it["garment"] / "reference.png"))
             for job, result in zip(jobs, outputs):
@@ -74,7 +73,7 @@ def render_step(slot, key, drawers, items, cfg, vision, work):
                 seg = it["dir"] / f"{key}_{model}_{job['seed']}_labels.png"
                 vision("parse", image=path, out=seg)
                 wh = (before.shape[1], before.shape[0])
-                new = cv2.resize(np.asarray(Image.open(seg)), wh, interpolation=cv2.INTER_NEAREST)
+                new = cv2.resize(read_labels(seg), wh, interpolation=cv2.INTER_NEAREST)
                 after = cv2.resize(raw, wh, interpolation=cv2.INTER_AREA if raw.shape[1] > wh[0] else cv2.INTER_LANCZOS4)
                 if r["paste_back"] and slot == "bottom" and drawer.redraws_hem:  # e.g. FASHN redraws the hem of the top
                     after, new = R.remove_false_hem(after, old, new)
@@ -101,9 +100,7 @@ def render_step(slot, key, drawers, items, cfg, vision, work):
                 t["problems"], numbers = check_step(slot, before, now, alpha, view_old, new, cfg, r["paste_back"], opening)
                 t.update(numbers)
                 if garment.any():
-                    ys, xs = np.where(garment)
-                    white = np.where(garment[..., None], now, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-                    crop = save_png(white.astype(np.uint8), it["dir"] / f"{key}_{model}_{job['seed']}_garment.png")
+                    crop = save_png(R.on_white(now, garment), it["dir"] / f"{key}_{model}_{job['seed']}_garment.png")
                     t["dark"] = round(dark_share(now, garment, median)[1], 3)
                     if t["dark"] > own_dark + cfg["checks"]["max_extra_dark"]:
                         t["problems"].append("much darker than the garment")

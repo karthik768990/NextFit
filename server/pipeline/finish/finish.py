@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image
 
 from .. import models as M
-from ..core import read_rgb, save_png
+from ..core import read_labels, read_rgb, save_png
 from ..render.regions import disk, has
 
 
@@ -29,7 +29,7 @@ def paste_face(image, photo, labels, feather=0.006):
 
 def finish(states, person, cfg, vision, out_dir, work):
     """Writes master.png, phone.webp and thumb.webp per outfit. Returns {outfit: numbers}."""
-    f, photo, labels, result = cfg["finish"], read_rgb(person / "photo.png"), np.asarray(Image.open(person / "labels.png")), {}
+    f, photo, labels, result = cfg["finish"], read_rgb(person / "photo.png"), read_labels(person / "labels.png"), {}
     ready = {}
     for o, s in states.items():
         t0 = time.time()
@@ -45,7 +45,7 @@ def finish(states, person, cfg, vision, out_dir, work):
     if f["upscale"] == "quality":
         jobs, names = [], list(states)
         for o in names:
-            seg = np.asarray(Image.open(states[o]["labels"]))
+            seg = read_labels(states[o]["labels"])
             mask = cv2.dilate((seg > 0).astype(np.uint8), disk(16)) * 255
             if f["face_paste_back"]:  # the face comes from the photo, so there is no need to redraw it
                 mask[cv2.dilate(has(labels, ("face", "hair")).astype(np.uint8), disk(4)) > 0] = 0

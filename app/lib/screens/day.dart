@@ -27,7 +27,7 @@ class DayBody extends ConsumerWidget {
                       child: v.row.renderPath != null
                           ? GestureDetector(
                               onTap: () => Navigator.push(context, PageRouteBuilder(transitionDuration: const Duration(milliseconds: 420), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child), pageBuilder: (_, _, _) => _FullPicture(v))),
-                              child: AspectRatio(aspectRatio: 848 / 1264, child: Photo(v.row.renderPath, fit: BoxFit.cover, label: 'You in this outfit')))
+                              child: OnYou(v.row.renderPath))
                           : v.row.renderStatus == 'waiting' ? Sheen(child: FlatLay(v)) : FlatLay(v))))),
       if (v.row.renderPath == null) Padding(padding: const EdgeInsets.only(top: 8), child: _RenderState(v.row)),
       const SizedBox(height: 16),
@@ -47,12 +47,12 @@ class DayBody extends ConsumerWidget {
           child: Column(children: [
         for (final i in [v.look.layer, v.look.top, v.look.bottom, v.look.footwear].nonNulls)
           ListTile(
-              leading: SizedBox(width: 48, height: 48, child: Change(child: Photo(v.photos[i.id], key: ValueKey(i.id)))),
+              leading: _Thumb(v.photos[i.id], i.id),
               title: Text(i.name), subtitle: Text(i.id == v.look.layer?.id ? 'Worn open as a layer' : i.category.name), onTap: () => openItem(context, ref, i.id),
               trailing: planned ? IconButton(tooltip: 'Swap ${i.name}', icon: const Icon(Icons.swap_horiz), onPressed: () => _swap(context, ref, i)) : null),
         if (v.watch case final w?)
           ListTile(
-              leading: SizedBox(width: 48, height: 48, child: Change(child: Photo(v.photos[w.id], key: ValueKey(w.id)))),
+              leading: _Thumb(v.photos[w.id], w.id),
               title: Text(w.name), subtitle: Text('Watch · goes with a ${(v.look.layer ?? v.look.top).tone == Tone.dark ? 'dark' : 'lighter'} top'),
               onTap: () => openItem(context, ref, w.id)),
       ])),
@@ -110,6 +110,22 @@ class DayBody extends ConsumerWidget {
                 ])));
     if (to != null && context.mounted) await act(context, () => core.swap(v.row.date, out.id, to));
   }
+}
+
+/// The picture of you in an outfit, in the shape the server draws it.
+class OnYou extends StatelessWidget {
+  const OnYou(this.path, {super.key});
+  final String? path;
+  @override
+  Widget build(BuildContext context) => AspectRatio(aspectRatio: 848 / 1264, child: Photo(path, fit: BoxFit.cover, label: 'You in this outfit'));
+}
+
+/// An item's photo at the start of a row; it fades over when the item is swapped.
+class _Thumb extends StatelessWidget {
+  const _Thumb(this.path, this.id);
+  final String? path, id;
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 48, height: 48, child: Change(child: Photo(path, key: ValueKey(id))));
 }
 
 /// The item's own page in the wardrobe, as if it was tapped there.

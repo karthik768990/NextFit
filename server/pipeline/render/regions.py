@@ -82,6 +82,12 @@ def put(canvas, patch, box, alpha):
     return out
 
 
+def on_white(image, mask):
+    """What mask covers, on white, cut to its bounding box: the crop compared with a garment's reference photo."""
+    ys, xs = np.where(mask)
+    return np.where(mask[..., None], image, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8)
+
+
 def disk(r):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1, 2 * r + 1))
 

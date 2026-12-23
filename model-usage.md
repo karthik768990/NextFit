@@ -18,7 +18,7 @@ The phone app uses no AI models. Planning, the rules, the watch choice, learning
 | Remove JPEG blocks | FBCNN | Item and body photos that are clearly compressed | vision helper |
 | Enlarge | Real-ESRGAN x2plus / x4plus | Small item photos, the body photo once, the finished picture | vision helper |
 | **Draw the shoes** | **OmniTry** (FLUX.1-Fill-dev + OmniTry LoRA); FastFit if it fails | First step of every outfit | 27 GB |
-| **Draw the trousers** | **FastFit**; FASHN VTON v1.5 if it fails | Second step | 8 GB |
+| **Draw the trousers**, in the fit set on the item (Regular, Slim, Straight, Loose) | **FastFit**; FASHN VTON v1.5 if it fails (Regular only) | Second step | 8 GB |
 | **Draw the top and the open layer** | **IDM-VTON** | Third (and fourth) step | 20 GB |
 | **Roll the shirt sleeves up to below the elbow** | **FLUX.1-Fill-dev** on its own | After the clothes, button-up shirts only | 27 GB |
 | **Put the watch on the left wrist** | **Insert Anything** (FLUX.1-Fill-dev + FLUX.1-Redux-dev + Insert Anything LoRA) | Last drawing step, when you own watches | 27 GB |
@@ -26,7 +26,7 @@ The phone app uses no AI models. Planning, the rules, the watch choice, learning
 
 The order of one outfit is: shoes → trousers → top → layer → rolled sleeves → watch → your own face and hair pasted back (no model) → enlarged ×2. The shoes come first so the trouser hem can be drawn over them. Each drawing step makes 3 tries (seeds 123, 42 and 2026, set in [server/config/pipeline.yaml](server/config/pipeline.yaml)) and keeps the best. The rolled sleeves make 2 tries. The watch makes 1 try (seed 2026), and seeds 123 and 42 only when that one fails.
 
-If a check fails on the rolled sleeves or the watch, the outfit is kept without that touch; it never fails the whole picture.
+If a check fails on the rolled sleeves or the watch, the outfit is kept without that touch; it never fails the whole picture. Switches in [server/config/pipeline.yaml](server/config/pipeline.yaml): `render.order` changes the order, `render.roll_sleeves: false` and `render.watch: false` turn the two touches off, and the `models:` section names the model for each job (see [docs/architecture.md](docs/architecture.md)).
 
 ---
 

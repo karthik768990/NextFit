@@ -70,6 +70,11 @@ def read_rgb(path):
     return np.asarray(Image.open(path).convert("RGB"))
 
 
+def read_labels(path):
+    """A label map or mask as saved: one value per pixel."""
+    return np.asarray(Image.open(path))
+
+
 def save_png(a, path, level=1):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

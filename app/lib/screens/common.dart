@@ -65,6 +65,16 @@ class Photo extends StatelessWidget {
   }
 }
 
+/// A card that gives a little under the finger and opens something when tapped.
+class TapCard extends StatelessWidget {
+  const TapCard({super.key, required this.onTap, required this.child, this.shape});
+  final VoidCallback? onTap;
+  final ShapeBorder? shape;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Press(child: Card(clipBehavior: Clip.antiAlias, shape: shape, child: InkWell(onTap: onTap, child: child)));
+}
+
 class Notice extends StatelessWidget {
   const Notice(this.text, {super.key, this.icon = Icons.info_outline, this.actions = const [], this.error = false});
   final String text;
@@ -99,6 +109,20 @@ Future<bool> act(BuildContext context, Future<void> Function() step, {String? do
   if (problem != null || done != null) bar.showSnackBar(SnackBar(content: Text(problem ?? done!), duration: Duration(seconds: problem == null ? 3 : 8)));
   return problem == null;
 }
+
+/// A question in a sheet from the bottom: the title, then [body] with its own buttons. True when one of them pops true.
+Future<bool> askSheet(BuildContext context, String title, List<Widget> Function(BuildContext c) body,
+        {double bottom = 16, CrossAxisAlignment cross = CrossAxisAlignment.start}) async =>
+    await showModalBottomSheet<bool>(
+        context: context, showDragHandle: true, isScrollControlled: true,
+        builder: (c) => SafeArea(
+            child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, bottom),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: cross, children: [
+                  Text(title, style: Theme.of(c).textTheme.titleLarge),
+                  ...body(c),
+                ])))) ==
+    true;
 
 Future<bool> confirm(BuildContext context, String title, String text, String yes) async =>
     await showDialog<bool>(

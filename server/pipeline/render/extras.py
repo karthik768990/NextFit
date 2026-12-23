@@ -3,10 +3,9 @@
 Both are touches on a finished outfit. When one does not work out, the outfit is kept without it ("skipped"), never failed."""
 import cv2
 import numpy as np
-from PIL import Image
 
 from .. import models as M
-from ..core import log, read_rgb, save_png
+from ..core import log, read_labels, read_rgb, save_png
 from . import regions as R
 from . import wrist
 
@@ -112,6 +111,16 @@ def painted_detail(start, after, mask):
     return float(edges(after)[flat].mean()) if flat.sum() > 500 else FLAT
 
 
+def _model_try(tries, t, result, size):
+    """Adds the try t to tries. Returns the model's picture at size, or None when the model failed (t then says so)."""
+    tries.append(t)
+    if result is None:
+        t["problems"] = ["model failed"]
+        return None
+    t.update(infer_time_s=result[1]["infer_time_s"], peak_vram_gb=result[1]["peak_vram_gb_nvidiasmi"])
+    return cv2.resize(read_rgb(result[0]), size, interpolation=cv2.INTER_LANCZOS4)
+
+
 def _fill(views, tag, mask_of, prompt_of, seeds, cfg, vision, work, init_of=None, strength=1.0):
     """One FLUX Fill round on each view's close-up ("now", SIZE). Returns {view: [(try record, close-up, its labels)]}.
 
@@ -125,17 +134,13 @@ def _fill(views, tag, mask_of, prompt_of, seeds, cfg, vision, work, init_of=None
         jobs += painter.jobs(person, mask, prompt_of(v), seeds, n, strength=strength if start is not None else None)
     out = {n: [] for n in views}
     for job, result in zip(jobs, painter.run(jobs, cfg, work)):
-        t = {"pass": tag, "seed": job["seed"]}
-        v = views[job["item"]]
-        v["tries"].append(t)
-        if result is None:
-            t["problems"] = ["model failed"]
+        t, v = {"pass": tag, "seed": job["seed"]}, views[job["item"]]
+        after = _model_try(v["tries"], t, result, SIZE)
+        if after is None:
             continue
-        t.update(infer_time_s=result[1]["infer_time_s"], peak_vram_gb=result[1]["peak_vram_gb_nvidiasmi"])
-        after = cv2.resize(read_rgb(result[0]), SIZE, interpolation=cv2.INTER_LANCZOS4)
         seg = v["dir"] / f"{tag}_{job['seed']}_labels.png"
         vision("parse", image=save_png(after, v["dir"] / f"{tag}_{job['seed']}.png"), out=seg)
-        out[job["item"]].append((t, after, cv2.resize(np.asarray(Image.open(seg)), SIZE, interpolation=cv2.INTER_NEAREST)))
+        out[job["item"]].append((t, after, cv2.resize(read_labels(seg), SIZE, interpolation=cv2.INTER_NEAREST)))
     return out
 
 
@@ -149,7 +154,7 @@ def sleeves(group, state, cfg, vision, work):
     views = {}
     for n, (o, text) in enumerate(group):
         s = state[o["id"]]
-        canvas, labels = read_rgb(s["canvas"]), np.asarray(Image.open(s["labels"]))
+        canvas, labels = read_rgb(s["canvas"]), read_labels(s["labels"])
         long_ = [a for a in arms(labels) if bare_share(labels, a) < 0.6]  # a long sleeve measures 0.2-0.35 from the cuff and the hand edge
         if not long_:
             s["steps"].append({"slot": "sleeves", "status": "skipped", "note": "the sleeves are already short"})
@@ -175,7 +180,7 @@ def sleeves(group, state, cfg, vision, work):
     for n, results in first.items():
         good = []
         start = read_rgb(views[n]["dir"] / "forearms_in.png")
-        mask = np.asarray(Image.open(views[n]["dir"] / "forearms_mask.png"))
+        mask = read_labels(views[n]["dir"] / "forearms_mask.png")
         for t, after, new in results:
             t["bare"] = round(bare(views[n], new), 3)
             t["detail"] = round(painted_detail(start, after, mask), 2)
@@ -208,7 +213,7 @@ def sleeves(group, state, cfg, vision, work):
         canvas, box = v["canvas"], v["box"]
         before = R.cut(canvas, box)
         wh = (before.shape[1], before.shape[0])
-        whole = roll_mask(R.cut(np.asarray(Image.open(s["labels"])), box, SIZE, nearest=True), v["arms"], FOLD - 0.08, 1.03, 1.5)
+        whole = roll_mask(R.cut(read_labels(s["labels"]), box, SIZE, nearest=True), v["arms"], FOLD - 0.08, 1.03, 1.5)
         alpha = feather(cv2.resize(whole, wh, interpolation=cv2.INTER_NEAREST) > 0, max(3, wh[0] // 150))
         after = cv2.resize(v["final"][1], wh, interpolation=cv2.INTER_LANCZOS4)
         out = save_png(R.put(canvas, after, box, alpha), s["dir"] / "sleeves.png")
@@ -278,14 +283,14 @@ def watch(group, state, garments, cfg, vision, work):
     views, drawer = {}, M.watch_drawer(cfg)
     for n, o in enumerate(group):
         s = state[o["id"]]
-        canvas, labels = read_rgb(s["canvas"]), np.asarray(Image.open(s["labels"]))
+        canvas, labels = read_rgb(s["canvas"]), read_labels(s["labels"])
         arm = next((a for a in arms(labels) if a["side"] == WATCH_ON), None)
         m = None
         if arm is not None:
             box, _ = wrist_box(arm)
             close = save_png(R.cut(canvas, box, (WRIST, WRIST)), s["dir"] / "watch_in.png")
             vision("parse", image=close, out=s["dir"] / "watch_in_labels.png")
-            m, w = wrist_area(np.asarray(Image.open(s["dir"] / "watch_in_labels.png")), arm["width"])
+            m, w = wrist_area(read_labels(s["dir"] / "watch_in_labels.png"), arm["width"])
         if m is None:
             s["steps"].append({"slot": "watch", "status": "skipped", "note": "no wrist found", "garment": o["watch"]})
             continue
@@ -299,12 +304,9 @@ def watch(group, state, garments, cfg, vision, work):
         for job, result in zip(jobs, drawer.run(jobs, cfg, work)):
             v, s = views[job["item"]], state[group[job["item"]]["id"]]
             t = {"model": drawer.name, "seed": job["seed"]}
-            v["tries"].append(t)
-            if result is None:
-                t["problems"] = ["model failed"]
+            raw = _model_try(v["tries"], t, result, (WRIST, WRIST))
+            if raw is None:
                 continue
-            t["infer_time_s"], t["peak_vram_gb"] = result[1]["infer_time_s"], result[1]["peak_vram_gb_nvidiasmi"]
-            raw = cv2.resize(read_rgb(result[0]), (WRIST, WRIST), interpolation=cv2.INTER_LANCZOS4)
             alpha = feather(cv2.dilate(v["area"], np.ones((15, 15), np.uint8)) > 0, 8)[..., None]
             after = (raw * alpha + v["before"] * (1 - alpha)).astype(np.uint8)
             save_png(after, s["dir"] / f"watch_{job['seed']}.png")
@@ -312,9 +314,7 @@ def watch(group, state, garments, cfg, vision, work):
             if found is None:
                 t["problems"] = ["no watch on the wrist"]
                 continue
-            inside = found > 0.5
-            ys, xs = np.where(inside)
-            crop = save_png(np.where(inside[..., None], after, 255)[ys.min():ys.max() + 1, xs.min():xs.max() + 1].astype(np.uint8), s["dir"] / f"watch_{job['seed']}_crop.png")
+            crop = save_png(R.on_white(after, found > 0.5), s["dir"] / f"watch_{job['seed']}_crop.png")
             t["similarity"] = vision("similarity", reference=v["folder"] / "reference.png", images=[crop])["scores"][0]
             t["problems"] = ["not the same watch"] if t["similarity"] < SAME_WATCH else []
             if not t["problems"] and v["best"] is None:  # the first good try, in seed order

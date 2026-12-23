@@ -180,7 +180,7 @@ To swap a model: add a runner file, an entry in `MODELS`, an adapter class for i
 - [deploy/setup.sh](../server/deploy/setup.sh), [nextfit-api.service](../server/deploy/nextfit-api.service), [nextfit-worker.service](../server/deploy/nextfit-worker.service): install and run the two user units.
 - [deploy/install-gpu-pause.sh](../server/deploy/install-gpu-pause.sh): the admin installs `nextfit-gpu` (the `sudo` join).
 - [deploy/publish_app.py](../server/deploy/publish_app.py): puts a new APK in `data/app` (`file` join to `/app/latest`).
-- [deploy/test_render.py](../server/deploy/test_render.py): one outfit outside the app, same batch path as the worker.
+- [deploy/test_render.py](../server/deploy/test_render.py): one outfit outside the app, same batch path as the worker. `--fit` sets the pants' fit; `--person PHOTO` puts `demo_person` in the spec, and `worker/run_batch.py` then draws on that plain photo instead of decrypting the body photo (nothing is stored for it). The README pictures come from `--person docs/images/demo-mannequin.jpg`.
 - Model downloads: [models/download_vision.py](../server/models/download_vision.py), [models/download_upscaler.py](../server/models/download_upscaler.py), [models/download_insert_anything.py](../server/models/download_insert_anything.py); pinned in `models/sources.lock` and the `lock.json` files.
 - Tests: [tests/test_server.py](../server/tests/test_server.py), [tests/test_picker.py](../server/tests/test_picker.py), [tests/end_to_end.py](../server/tests/end_to_end.py), [tests/test_architecture.py](../server/tests/test_architecture.py); app tests in `app/test/`.
 

@@ -41,26 +41,20 @@ String? productName(String shared) {
 /// A link from a shop app: ask for a screenshot of the product picture.
 Future<void> addFromShop(BuildContext context, String shared) async {
   final name = productName(shared);
-  final go = await showModalBottomSheet<bool>(
-      context: context, showDragHandle: true, isScrollControlled: true,
-      builder: (c) => SafeArea(
-          child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Add from a shop', style: Theme.of(c).textTheme.titleLarge),
-                if (name != null) ...[const SizedBox(height: 8), Text(name, style: Theme.of(c).textTheme.titleMedium)],
-                const SizedBox(height: 12),
-                const Text('Shop apps share a link, not the picture, and NextFit does not download from shops. So take the picture yourself:'),
-                const SizedBox(height: 8),
-                const Text('1. In the shop app, open the product photo full screen.\n2. Take a screenshot.\n3. Press Share on the screenshot and choose NextFit, or choose it below.'),
-                const SizedBox(height: 16),
-                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                  TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose the screenshot'), onPressed: () => Navigator.pop(c, true)),
-                ]),
-              ]))));
-  if (go != true || !context.mounted) return;
+  final go = await askSheet(context, 'Add from a shop', (c) => [
+        if (name != null) ...[const SizedBox(height: 8), Text(name, style: Theme.of(c).textTheme.titleMedium)],
+        const SizedBox(height: 12),
+        const Text('Shop apps share a link, not the picture, and NextFit does not download from shops. So take the picture yourself:'),
+        const SizedBox(height: 8),
+        const Text('1. In the shop app, open the product photo full screen.\n2. Take a screenshot.\n3. Press Share on the screenshot and choose NextFit, or choose it below.'),
+        const SizedBox(height: 16),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Not now')),
+          const SizedBox(width: 8),
+          FilledButton.icon(icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose the screenshot'), onPressed: () => Navigator.pop(c, true)),
+        ]),
+      ]);
+  if (!go || !context.mounted) return;
   final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 4000, maxHeight: 4000, imageQuality: 95);
   if (x != null && context.mounted) await Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(photo: File(x.path), name: name)));
 }
@@ -133,23 +127,21 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Press(child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(row: r))),
-            child: Opacity(
-                opacity: r.active ? 1 : 0.45,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Hero(tag: 'item-${r.id}', child: Photo(r.cutoutPath ?? r.photoPath, label: r.name)))),
-                  Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall),
-                        Row(children: [
-                          Expanded(child: Text([c.name, if (!r.active) 'paused'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall)),
-                          if (r.upload != Upload.done) Icon(Icons.cloud_upload_outlined, size: 16, color: t.colorScheme.outline, semanticLabel: 'Not on the server yet'),
-                        ]),
-                      ])),
-                ])))));
+    return TapCard(
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ItemScreen(row: r))),
+        child: Opacity(
+            opacity: r.active ? 1 : 0.45,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: Padding(padding: const EdgeInsets.all(8), child: Hero(tag: 'item-${r.id}', child: Photo(r.cutoutPath ?? r.photoPath, label: r.name)))),
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.titleSmall),
+                    Row(children: [
+                      Expanded(child: Text([c.name, if (!r.active) 'paused'].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall)),
+                      if (r.upload != Upload.done) Icon(Icons.cloud_upload_outlined, size: 16, color: t.colorScheme.outline, semanticLabel: 'Not on the server yet'),
+                    ]),
+                  ])),
+            ])));
   }
 }

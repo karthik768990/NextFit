@@ -161,7 +161,7 @@ class _ItemScreenState extends ConsumerState<ItemScreen> {
             const SizedBox(height: 8),
             Text('Fit', style: t.titleSmall), const SizedBox(height: 8),
             SegmentedButton<String>(
-                segments: [for (final f in fits) ButtonSegment(value: f, label: Text(fitName(f)))], selected: {fit}, onSelectionChanged: (s) => setState(() => fit = s.first)),
+                segments: [for (final f in fits) ButtonSegment(value: f, label: Text(fitName(f), maxLines: 1, softWrap: false))], selected: {fit}, showSelectedIcon: false, onSelectionChanged: (s) => setState(() => fit = s.first)),
             Padding(padding: const EdgeInsets.only(top: 6, bottom: 4), child: Text(fitHelp(fit), style: t.bodySmall)),
           ],
           if (c?.slot == Slot.top)

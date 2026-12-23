@@ -89,44 +89,41 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context), c = t.colorScheme, v = this.v, now = date == today;
     final picture = v?.row.renderPath ?? v?.row.thumbPath;
-    return Press(
-        child: Opacity(
-            opacity: date.isBefore(today) ? 0.65 : 1,
-            child: Card(
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: now ? BorderSide(color: c.primary, width: 2) : BorderSide.none),
-                child: InkWell(
-                    onTap: v == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => DayScreen(date))),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-                          child: Row(children: [
-                            Expanded(child: Text(now ? 'Today, ${dayNames[date.weekday - 1]}' : dayNames[date.weekday - 1], style: t.textTheme.titleLarge)),
-                            Flexible(child: Swatch(genre, genreName(genre))),
-                          ])),
-                      if (v == null)
-                        AspectRatio(
-                            aspectRatio: 4 / 5,
-                            child: ColoredBox(
-                                color: c.surfaceContainerHigh,
-                                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                  Icon(away ? Icons.beach_access_outlined : Icons.calendar_month_outlined, size: 56, color: c.outline),
-                                  const SizedBox(height: 12),
-                                  Text(away ? 'Away' : 'No outfit', style: t.textTheme.titleMedium?.copyWith(color: c.onSurfaceVariant)),
-                                ])))
-                      else
-                        Hero(
-                            tag: 'look-${v.row.id}',
-                            child: picture != null ? AspectRatio(aspectRatio: 848 / 1264, child: Photo(picture, fit: BoxFit.cover, label: 'You in this outfit')) : FlatLay(v)),
-                      if (v != null)
-                        Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(v.look.items.map((i) => i.name).join(' · '), style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
-                              if (v.row.status == 'notWorn') Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not worn: free again', style: t.textTheme.labelLarge?.copyWith(color: c.error))),
-                              if (v.ironing case final iron? when !iron.done && v.row.status == 'planned')
-                                Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Icon(Icons.iron_outlined, size: 18, color: c.primary), const SizedBox(width: 6), Expanded(child: Text('Needs ironing', style: t.textTheme.labelLarge?.copyWith(color: c.primary)))])),
-                            ])),
-                    ])))));
+    return Opacity(
+        opacity: date.isBefore(today) ? 0.65 : 1,
+        child: TapCard(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28), side: now ? BorderSide(color: c.primary, width: 2) : BorderSide.none),
+            onTap: v == null ? null : () => Navigator.push(context, MaterialPageRoute(builder: (_) => DayScreen(date))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
+                  child: Row(children: [
+                    Expanded(child: Text(now ? 'Today, ${dayNames[date.weekday - 1]}' : dayNames[date.weekday - 1], style: t.textTheme.titleLarge)),
+                    Flexible(child: Swatch(genre, genreName(genre))),
+                  ])),
+              if (v == null)
+                AspectRatio(
+                    aspectRatio: 4 / 5,
+                    child: ColoredBox(
+                        color: c.surfaceContainerHigh,
+                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Icon(away ? Icons.beach_access_outlined : Icons.calendar_month_outlined, size: 56, color: c.outline),
+                          const SizedBox(height: 12),
+                          Text(away ? 'Away' : 'No outfit', style: t.textTheme.titleMedium?.copyWith(color: c.onSurfaceVariant)),
+                        ])))
+              else
+                Hero(
+                    tag: 'look-${v.row.id}',
+                    child: picture != null ? OnYou(picture) : FlatLay(v)),
+              if (v != null)
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(v.look.items.map((i) => i.name).join(' · '), style: t.textTheme.bodyMedium?.copyWith(color: c.onSurfaceVariant)),
+                      if (v.row.status == 'notWorn') Padding(padding: const EdgeInsets.only(top: 6), child: Text('Not worn: free again', style: t.textTheme.labelLarge?.copyWith(color: c.error))),
+                      if (v.ironing case final iron? when !iron.done && v.row.status == 'planned')
+                        Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [Icon(Icons.iron_outlined, size: 18, color: c.primary), const SizedBox(width: 6), Expanded(child: Text('Needs ironing', style: t.textTheme.labelLarge?.copyWith(color: c.primary)))])),
+                    ])),
+            ])));
   }
 }
