@@ -220,6 +220,32 @@ void main() {
     await t.end(w);
   });
 
+  testWidgets('Plan the week again on the Week asks first, then gives the coming days new outfits', (t) async {
+    final w = await t.start(DateTime(2026, 12, 29, 9)); // Tuesday
+    final before = await t.runAsync(() async => [for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) o.id]);
+    await t.tab('Week');
+    await t.scrollUntilVisible(find.text('Plan the week again'), 200, scrollable: find.byType(Scrollable).last);
+    await t.drag(find.byType(Scrollable).last, const Offset(0, -250)); // out from under the navigation bar
+    await t.settle();
+    await t.shot('20_replan_button');
+    await t.tap(find.text('Plan the week again'));
+    await t.settle();
+    expect(find.textContaining('Today stays as it is'), findsOneWidget);
+    await t.shot('20_replan_ask');
+    await t.tap(find.text('Cancel'));
+    await t.settle();
+    expect(await t.runAsync(() async => [for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) o.id]), before);
+    await t.tap(find.text('Plan the week again'));
+    await t.settle();
+    await t.tap(find.text('Plan again'));
+    await t.settle();
+    expect(find.textContaining('New outfits are planned'), findsOneWidget);
+    final after = await t.runAsync(() async => [for (final o in await w.core.weekOutfits(DateTime.utc(2026, 12, 28))) o.id]);
+    expect(after!.take(2), before!.take(2), reason: 'Monday and today stay');
+    expect(after.skip(2).toSet().intersection(before.skip(2).toSet()), isEmpty);
+    await t.end(w);
+  });
+
   testWidgets('from 7 PM on Home shows tomorrow; Sunday is a day off', (t) async {
     var w = await t.start(DateTime(2026, 12, 29, 19));
     expect(find.text('Tomorrow'), findsOneWidget);

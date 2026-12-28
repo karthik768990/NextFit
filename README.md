@@ -11,7 +11,7 @@ A personal Android app that plans an outfit for every day from Monday to Saturda
 
 | | |
 |---|---|
-| 📅 **Plans the week** | Every Sunday at 3 AM it plans Monday to Saturday: classic and casual days take turns, and a shade is worn at most twice a week. If the wardrobe cannot fill the week, it says which rule blocked which day. |
+| 📅 **Plans the week** | Every Sunday at 3 AM it plans Monday to Saturday: classic and casual days take turns, and a shade is worn at most twice a week, with two days in between, also from Saturday into the next week. The same shoes are never worn two days in a row. If the wardrobe cannot fill the week, it says which rule blocked which day. **Plan the week again** on the week screen does the same any time for the days still to come. |
 | 🧍 **Shows it on you** | Each outfit is drawn on your own body photo, with your face and hair kept as photographed. |
 | 👖 **Fits** | Pants can be Regular, Slim, Straight or Loose, and are drawn that way. |
 | ⌚ **Watches** | A silver watch goes with dark tops and a black one with lighter tops. It is drawn on your left wrist from the watch's own photo. |

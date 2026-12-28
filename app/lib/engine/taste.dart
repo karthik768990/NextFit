@@ -136,8 +136,23 @@ class Scorer {
     if (genre == Genre.classic && x.bottom.tone == Tone.light) {
       out.add(Reason('sneakers go well with light pants', x.footwear.category.id == 'sneaker' ? 0.6 : -0.3));
     }
+    // 5. The shoes blend into the outfit.
+    out.add(shoeHarmony(top, x.bottom, x.footwear));
     out.add(Reason('you liked similar outfits', taste.score(x)));
     return out;
+  }
+
+  /// White goes with everything. Black ties in with cool and dark clothes, brown with warm and earthy ones.
+  static Reason shoeHarmony(Item top, Item pants, Item shoes) {
+    final s = shadeOf(shoes), worn = {shadeOf(top), shadeOf(pants)};
+    final echo = worn.contains(s) ? 0.3 : 0.0;
+    final fit = switch (s) {
+      'white' => 0.2,
+      'black' => const {'black', 'grey', 'white', 'navy', 'blue'}.contains(shadeOf(pants)) ? 0.3 : -0.2,
+      'brown' => const {'brown', 'beige', 'blue', 'navy', 'green', 'white'}.contains(shadeOf(pants)) ? 0.3 : -0.4,
+      _ => 0.0,
+    };
+    return Reason('the shoes blend with the outfit', fit + echo);
   }
 
   static Reason harmony(Item top, Item pants) {

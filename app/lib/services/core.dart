@@ -88,11 +88,16 @@ class Core {
           if (mondayOf(parseDay(r.fromDate)) == monday) ...[r.topId, r.bottomId],
       };
 
-  /// The outfits of the other days of a week, for the shade rule. Not worn counts as not worn.
+  /// The last days of the week before: their shades are still too fresh for the first days of this one.
+  Future<List<OutfitRow>> _justBefore(DateTime monday) async => [
+        for (var i = shadeGapDays - 1; i > 0; i--) await outfitOn(dayKey(monday.subtract(Duration(days: i)))),
+      ].nonNulls.toList();
+
+  /// The outfits the shade rule looks at: the other days of the week and the last days before it. Not worn counts as not worn.
   Future<Map<DateTime, Look>> weekLooks(DateTime monday, {String? except}) async {
     final all = {for (final i in await items()) i.id: i};
     return {
-      for (final o in await weekOutfits(monday))
+      for (final o in [...await _justBefore(monday), ...await weekOutfits(monday)])
         if (o.date != except && o.status != 'notWorn') parseDay(o.date): ?lookOf(o, all),
     };
   }
@@ -157,7 +162,8 @@ class Core {
   }
 
   /// Plans the days that have no outfit yet. Returns false when nothing was missing. Throws [NoOutfit] and stores the alert.
-  Future<bool> planWeek() async {
+  /// [reroll] asks the planner for other choices than before; [jobs] hands a day's old picture job to its new outfit.
+  Future<bool> planWeek({int reroll = 0, Map<String, String?> jobs = const {}}) async {
     final monday = weekToPlan(), today = day(now());
     final holiday = await away();
     final days = [
@@ -172,11 +178,11 @@ class Core {
         if ((all[r.topId], all[r.bottomId], all[r.footwearId]) case (final t?, final b?, final f?)) parseDay(r.date): Look(t, b, f),
     };
     try {
-      final plan = p.planWeek(open, reserved: reserved, used: await used(monday), week: await weekLooks(monday));
+      final plan = p.planWeek(open, reserved: reserved, used: await used(monday), week: await weekLooks(monday), reroll: reroll);
       await db.transaction(() async {
         await db.into(db.weekPlans).insertOnConflictUpdate(WeekPlansCompanion.insert(weekStart: dayKey(monday), startGenre: genreOf(monday, p.anchorMonday)!.name, createdAt: now()));
         for (final d in plan) {
-          await _insert(d);
+          await _insert(d, oldJob: jobs[dayKey(d.date)]);
           await (db.delete(db.reserved)..where((r) => r.date.equals(dayKey(d.date)))).go();
         }
         await db.write('alert', null);
@@ -192,20 +198,67 @@ class Core {
     return true;
   }
 
-  /// The shade rule over the days still to come: from tomorrow on, a planned outfit that breaks it against the days before it
+  /// "Plan the week again": every planned day from tomorrow to Saturday gets a new outfit, as on Sunday at 3 AM, with the same
+  /// rules. Today stays as it is: it may be worn already ("Not this one" changes it). Each day's old picture job goes to its new
+  /// outfit, so the server draws the new one instead. If the wardrobe cannot fill the week, the old plan stays and [NoOutfit]
+  /// is thrown. Returns the number of days planned again. Like [keepShades], the old outfits are set aside without teaching.
+  Future<int> replanWeek() async {
+    final monday = weekToPlan(), today = dayKey(now());
+    final old = [for (final o in await weekOutfits(monday)) if (o.date.compareTo(today) > 0 && o.status == 'planned') o];
+    if (old.isEmpty) return 0;
+    final key = 'reroll-${dayKey(monday)}', reroll = (int.tryParse(await db.read(key) ?? '') ?? 0) + 1;
+    await db.transaction(() async {
+      for (final o in old) {
+        await _set(o, const OutfitsCompanion(status: Value('flagged')));
+      }
+    });
+    try {
+      await planWeek(reroll: reroll, jobs: {for (final o in old) o.date: o.jobId});
+    } on NoOutfit {
+      await db.transaction(() async {
+        for (final o in old) {
+          await (db.delete(db.outfits)..where((x) => x.date.equals(o.date) & x.status.equals('planned') & x.id.isNotValue(o.id))).go();
+          await _set(o, const OutfitsCompanion(status: Value('planned')));
+        }
+        await db.write('alert', null);
+      });
+      await changed();
+      rethrow;
+    }
+    await db.write(key, '$reroll');
+    return old.length;
+  }
+
+  /// The shade and shoe rules over the days still to come: from tomorrow on, a planned outfit that breaks it against the days before it
   /// is dropped, and [planWeek] gives that day another. Today stays as it is: it may be worn already. Outfits planned before
-  /// the rule existed (1.6.4) are put right this way too.
-  Future<void> keepShades() async {
+  /// the rule existed (1.6.4) are put right this way too. Returns the first day dropped, or null.
+  Future<String?> keepShades() async {
+    String? first;
     final today = dayKey(now()), all = {for (final i in await items()) i.id: i}, kept = <DateTime, Look>{};
-    for (final o in await weekOutfits(weekToPlan())) {
+    final monday = weekToPlan();
+    for (final o in [...await _justBefore(monday), ...await weekOutfits(monday)]) {
       final look = lookOf(o, all);
       if (look == null || o.status == 'notWorn') continue;
-      if (o.date.compareTo(today) > 0 && o.status == 'planned' && shadeClash(look, parseDay(o.date), kept) != null) {
+      if (o.date.compareTo(today) > 0 && o.status == 'planned' && weekClash(look, parseDay(o.date), kept) != null) {
         await _set(o, const OutfitsCompanion(status: Value('flagged'))); // not a judgement of taste: flagged outfits teach nothing
+        first ??= o.date;
         continue;
       }
       kept[parseDay(o.date)] = look;
     }
+    return first;
+  }
+
+  /// The days that stayed can hem a dropped one in (with two pairs of shoes it may have none left). Opens the next planned
+  /// day after [date] as well; false when there is none left.
+  Future<bool> _reopenNext(String date) async {
+    for (final o in await weekOutfits(weekToPlan())) {
+      if (o.date.compareTo(date) > 0 && o.status == 'planned') {
+        await _set(o, const OutfitsCompanion(status: Value('flagged')));
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<void> _insert(DayPlan d, {String? oldJob}) => db.into(db.outfits).insert(OutfitsCompanion.insert(
@@ -255,7 +308,7 @@ class Core {
     final (o, look) = await _today(date);
     final genre = byName(Genre.values, o.genre, Genre.casual);
     final broken = brokenRule(to, genre, used: await used(mondayOf(parseDay(date)), except: date), layered: to.layer != null) ??
-        shadeClash(to, parseDay(date), await weekLooks(mondayOf(parseDay(date)), except: date));
+        weekClash(to, parseDay(date), await weekLooks(mondayOf(parseDay(date)), except: date));
     if (broken != null) throw NoOutfit(parseDay(date), broken);
     await db.transaction(() async {
       await _teach((t) => t.swapped(look, look.items.firstWhere((i) => i.id == outId)));
@@ -295,7 +348,7 @@ class Core {
       if (onlyBroken) {
         final look = lookOf(o, {for (final i in p.items) i.id: i});
         if (look != null && brokenRule(look, byName(Genre.values, o.genre, Genre.casual), layered: o.layerId != null) == null &&
-            shadeClash(look, parseDay(o.date), await weekLooks(monday, except: o.date)) == null) {
+            weekClash(look, parseDay(o.date), await weekLooks(monday, except: o.date)) == null) {
           continue;
         }
       }
@@ -498,9 +551,16 @@ class Core {
     await _closePastDays();
     final started = await db.read('setupDone') == 'yes';
     if (started) {
-      await keepShades();
+      final dropped = await keepShades();
       try {
-        if (await planWeek()) return;
+        while (true) {
+          try {
+            if (await planWeek()) return;
+            break;
+          } on NoOutfit {
+            if (dropped == null || !await _reopenNext(dropped)) rethrow;
+          }
+        }
       } on NoOutfit {
         return; // the alert is stored and shown
       }

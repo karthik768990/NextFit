@@ -130,7 +130,8 @@ const shadeGapDays = 3;
 List<Item> shaded(Look x) => [x.top, ?x.layer, x.bottom];
 String shadeGroup(Item i) => i.slot == Slot.bottom ? 'pants' : 'tops';
 
-/// Tops (and pants) of one shade: at most twice a week, with at least two whole days in between. [week] holds the other days.
+/// Tops (and pants) of one shade: at most twice a week, with at least two whole days in between, also from one week into the
+/// next. [week] holds the other days, with the last days of the week before.
 String? shadeClash(Look x, DateTime date, Map<DateTime, Look> week) {
   final today = day(date), mine = shaded(x);
   for (final (n, a) in mine.indexed) {
@@ -142,8 +143,24 @@ String? shadeClash(Look x, DateTime date, Map<DateTime, Look> week) {
           for (final b in shaded(l))
             if (shadeGroup(b) == g && shadeOf(b) == s) day(d),
     ];
-    if (days.length >= 2) return 'Already two $s $g this week';
+    if (days.where((d) => mondayOf(d) == mondayOf(today)).length >= 2) return 'Already two $s $g this week';
     if (days.any((d) => d.difference(today).inDays.abs() < shadeGapDays)) return '$s $g need two days in between';
   }
   return null;
 }
+
+// ---------------------------------------------------------------- shoes
+/// The wearing days next to [date]. Sunday is a day off, so Saturday and Monday are in a row.
+List<DateTime> daysBeside(DateTime date) {
+  final d = day(date);
+  return [d.subtract(Duration(days: d.weekday == DateTime.monday ? 2 : 1)), d.add(Duration(days: d.weekday == DateTime.saturday ? 2 : 1))];
+}
+
+/// The same shoes never on two wearing days in a row; another pair of the same colour may follow. [week] holds the other days.
+String? shoeClash(Look x, DateTime date, Map<DateTime, Look> week) {
+  final beside = daysBeside(date);
+  return week.entries.any((e) => beside.contains(day(e.key)) && e.value.footwear.id == x.footwear.id) ? 'The same shoes two days in a row' : null;
+}
+
+/// Every rule that depends on the other days.
+String? weekClash(Look x, DateTime date, Map<DateTime, Look> week) => shadeClash(x, date, week) ?? shoeClash(x, date, week);

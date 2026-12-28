@@ -9,7 +9,11 @@ const labs = {Tone.dark: Lab(20, 2, -4), Tone.medium: Lab(52, 3, 10), Tone.light
 /// Without [colour] the item gets one of 13 shades from its id, spread so the shade rule rarely decides a test that is about something else.
 Item item(String id, String c, Tone t, {bool layer = false, bool active = true, Lab? lab, String? colour}) =>
     Item(id: id, name: id, category: cat(c), tone: t, colour: lab ?? labs[t]!, canLayer: layer, needsIroning: cat(c).needsIroning, active: active,
-        description: colour ?? colours[id.codeUnits.fold(0, (a, b) => a * 31 + b) % colours.length]);
+        description: colour ?? _shoeColour(c, t) ?? colours[id.codeUnits.fold(0, (a, b) => a * 31 + b) % colours.length]);
+String? _shoeColour(String c, Tone t) => switch (cat(c).slot) {
+      Slot.footwear => c == 'slipper' ? 'brown' : const {Tone.light: 'white', Tone.medium: 'grey', Tone.dark: 'black'}[t],
+      _ => null,
+    };
 const colours = ['black', 'grey', 'white', 'beige', 'brown', 'blue', 'navy', 'green', 'red', 'pink', 'orange', 'yellow', 'purple'];
 String anyColour(Random r) => colours[r.nextInt(colours.length)];
 
@@ -41,6 +45,14 @@ String? auditWeek(Map<DateTime, Look> week, DateTime anchorMonday) {
     for (final i in [x.top, x.layer, x.bottom].nonNulls) {
       if (!i.active) return '$d inactive ${i.id}';
       if (!used.add(i.id)) return '$d ${i.id} used twice';
+    }
+  }
+  // Shoes: never one pair on two days in a row, Saturday and Monday included.
+  final dates = week.keys.toList()..sort();
+  for (var i = 1; i < dates.length; i++) {
+    final gap = dates[i].difference(dates[i - 1]).inDays;
+    if ((gap == 1 || (gap == 2 && dates[i].weekday == 1)) && week[dates[i]]!.footwear.id == week[dates[i - 1]]!.footwear.id) {
+      return '${dates[i]} same shoes as the day before';
     }
   }
   // Shades: per kind (tops, pants) at most two days a week, three days or more apart.

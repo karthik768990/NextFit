@@ -160,7 +160,7 @@ class World {
   }
 
   /// Six tops, seven pants and shoes: enough for a week and one layered day.
-  Future<void> wardrobe() async {
+  Future<void> wardrobe({bool secondWhite = false}) async {
     await core.firstStart();
     // Every top and every pair of pants in its own shade, so the shade rule never decides a test about something else.
     for (var i = 0; i < 4; i++) {
@@ -172,6 +172,8 @@ class World {
     await add('white', 'sneaker', Tone.light);
     await add('black', 'sneaker', Tone.dark);
     await add('slipper', 'slipper', Tone.dark);
+    // With one light pair, a day between two days in it has no shoes for dark pants.
+    if (secondWhite) await add('white2', 'sneaker', Tone.light);
   }
 
   /// Moves the clock and shows, wakes and ticks in the right order. [onShow] plays the person.

@@ -17,7 +17,7 @@ bool possible(List<Item> items, List<DateTime> days) {
     if (i == days.length) return true;
     final seen = <String>{};
     for (final x in validLooks(items, genreOf(days[i], anchor)!, used: used)) {
-      if (seen.add('${x.top.id}|${x.bottom.id}') && shadeClash(x, days[i], week) == null && go(i + 1, {...used, ...x.limitedIds}, {...week, days[i]: x})) return true;
+      if (seen.add('${x.top.id}|${x.bottom.id}') && weekClash(x, days[i], week) == null && go(i + 1, {...used, ...x.limitedIds}, {...week, days[i]: x})) return true;
     }
     return false;
   }
@@ -42,7 +42,7 @@ void main() {
         if (n.isOdd) expect(possible(items, days), isFalse, reason: 'seed $n gave up although a week exists: ${e.reason}');
       }
     }
-    expect(planned, greaterThan(500));
+    expect(planned, greaterThan(450));
     expect(refused, greaterThan(20), reason: 'the tight wardrobes should also test the alarm');
   });
 
@@ -73,7 +73,7 @@ void main() {
   test('a flag gives a different look from unused items', () {
     final items = wardrobe(Random(8)), p = planner(items), week = p.planWeek(weekFrom(anchor));
     final others = {for (final d in week.skip(1)) ...d.look.limitedIds};
-    final again = p.replan(week[0].date, usedOtherDays: others, not: {week[0].look.key});
+    final again = p.replan(week[0].date, usedOtherDays: others, not: {week[0].look.key}, week: {for (final d in week.skip(1)) d.date: d.look});
     expect(again.look.key, isNot(week[0].look.key));
     expect(auditWeek({again.date: again.look, for (final d in week.skip(1)) d.date: d.look}, anchor), isNull);
   });
@@ -124,7 +124,7 @@ void main() {
     final items = wardrobe(Random(8)), p = planner(items), week = p.planWeek(weekFrom(anchor));
     final others = {for (final d in week.skip(1)) ...d.look.limitedIds};
     for (final out in week[0].look.items) {
-      for (final x in p.swaps(week[0].date, week[0].look, out, usedOtherDays: others)) {
+      for (final x in p.swaps(week[0].date, week[0].look, out, usedOtherDays: others, week: {for (final d in week.skip(1)) d.date: d.look})) {
         expect(auditWeek({week[0].date: x, for (final d in week.skip(1)) d.date: d.look}, anchor), isNull);
       }
     }

@@ -33,6 +33,7 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
       page = week.indexWhere((d) => d.$1 == today).clamp(0, week.length - 1);
       pages = PageController(initialPage: page);
     }
+    final canReplan = week.any((d) => d.$1.isAfter(today) && d.$3?.row.status == 'planned');
     return Column(children: [
       Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
@@ -45,10 +46,39 @@ class _WeekScreenState extends ConsumerState<WeekScreen> {
               onPageChanged: (n) => setState(() => page = n),
               itemBuilder: (_, n) {
                 final (date, genre, v, away) = week[n];
-                return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 128), children: [Appear(0, child: _Day(date, genre, v, today, away: away))]);
+                return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 128), children: [
+                  Appear(0, child: _Day(date, genre, v, today, away: away)),
+                  if (canReplan) Padding(padding: const EdgeInsets.only(top: 16), child: Center(child: _Replan(today))),
+                ]);
               })),
     ]);
   }
+}
+
+/// Plans the rest of the week again, as on Sunday at 3 AM, after asking.
+class _Replan extends ConsumerWidget {
+  const _Replan(this.today);
+  final DateTime today;
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => OutlinedButton.icon(
+      icon: const Icon(Icons.auto_awesome), label: const Text('Plan the week again'),
+      onPressed: () async {
+        final sure = await showDialog<bool>(
+            context: context,
+            builder: (c) => AlertDialog(
+                  title: const Text('Plan the week again?'),
+                  content: Text(today.weekday == DateTime.sunday
+                      ? 'Every day of the coming week gets a new outfit, as on Sunday at 3 AM, and new pictures are drawn.'
+                      : 'Every day from tomorrow to Saturday gets a new outfit, with the same rules as on Sunday, and new pictures are drawn. Today stays as it is: use "Not this one" to change it.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+                    FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Plan again')),
+                  ],
+                ));
+        if (sure == true && context.mounted) {
+          await act(context, () => ref.read(coreProvider).replanWeek(), busy: 'Planning the week…', done: 'New outfits are planned. Their pictures are being drawn.');
+        }
+      });
 }
 
 class _Dot extends StatelessWidget {

@@ -61,6 +61,37 @@ void main() {
     }
   });
 
+  test('the two days in between carry over into the next week; the twice a week does not', () {
+    Look look(String pants) => Look(item('s', 'shirt', Tone.dark, colour: 'navy'), item('p', 'jeans', Tone.medium, colour: pants), item('w', 'sneaker', Tone.light));
+    Look other(String top, String pants) => Look(item('s2', 'shirt', Tone.dark, colour: top), item('p2', 'jeans', Tone.medium, colour: pants), item('w', 'sneaker', Tone.light));
+    final saturday = anchor.add(const Duration(days: 5)), monday = anchor.add(const Duration(days: 7));
+    final before = {saturday: other('red', 'grey')};
+    expect(shadeClash(look('grey'), monday, before), 'grey pants need two days in between');
+    expect(shadeClash(look('grey'), monday.add(const Duration(days: 1)), before), isNull, reason: 'Tuesday is far enough');
+    final twice = {anchor.add(const Duration(days: 1)): other('red', 'grey'), anchor.add(const Duration(days: 4)): other('green', 'grey')};
+    expect(shadeClash(look('grey'), monday.add(const Duration(days: 1)), twice), isNull, reason: 'a new week starts a new count');
+  });
+
+  test('the same shoes are never worn two days in a row, also from Saturday to Monday; one pair is not enough', () {
+    Look look(String id) => Look(item('s', 'shirt', Tone.dark, colour: 'navy'), item('p', 'jeans', Tone.medium, colour: 'blue'), item(id, 'sneaker', Tone.dark));
+    final saturday = anchor.add(const Duration(days: 5)), monday = anchor.add(const Duration(days: 7)), week = {saturday: look('k')};
+    expect(shoeClash(look('k'), monday, week), 'The same shoes two days in a row');
+    expect(shoeClash(look('k2'), monday, week), isNull, reason: 'another pair, also black');
+    expect(shoeClash(look('k'), monday.add(const Duration(days: 1)), week), isNull);
+    final clothes = [
+      for (final (n, c) in ['grey', 'navy', 'green', 'red', 'white', 'pink'].indexed) item('s$n', 'shirt', Tone.dark, colour: c),
+      for (final (n, c) in ['black', 'blue', 'yellow', 'orange', 'brown', 'purple'].indexed) item('t$n', 'tshirt', Tone.dark, colour: c),
+      for (final (n, c) in ['black', 'blue', 'beige', 'brown', 'green', 'navy', 'white', 'red'].indexed) item('p$n', 'jeans', Tone.medium, colour: c),
+    ];
+    expect(() => planner([...clothes, item('w', 'sneaker', Tone.light)]).planWeek(weekFrom(anchor)),
+        throwsA(isA<NoOutfit>().having((e) => e.reason, 'reason', contains('two days in a row'))));
+    final two = planner([...clothes, item('w', 'sneaker', Tone.light), item('k', 'sneaker', Tone.dark)]).planWeek(weekFrom(anchor));
+    final shoes = [for (final d in two) d.look.footwear.id];
+    for (var i = 1; i < 6; i++) {
+      expect(shoes[i], isNot(shoes[i - 1]), reason: '$shoes');
+    }
+  });
+
   test('a new outfit for one day and the swap choices keep the shades of the other days', () {
     final items = [
       for (final (n, c) in ['grey', 'charcoal', 'navy', 'green', 'red', 'white', 'pink'].indexed) item('s$n', 'shirt', Tone.dark, colour: c),

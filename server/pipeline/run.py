@@ -61,7 +61,7 @@ def run_batch(person_file, garments, outfits, cfg, out_dir, cache, person_cache=
         helper_peak = vision.peak
     for o, sig in todo:
         s = states[o["id"]]
-        tries = [t for st in s["steps"] for t in st["tries"]]
+        tries = [t for st in s["steps"] for t in st.get("tries", [])]  # a skipped step may have made none
         rec = {"id": o["id"], "sig": sig, "status": "ok" if all(st["status"] in ("ok", "skipped") for st in s["steps"]) and not upscale_failed({"finish": done[o["id"]]}) else "partial",
                "outfit": o, "steps": s["steps"], "finish": done[o["id"]], "labels": str(s["labels"]), "person": str(person),
                "garments": {k: str(ready[o[k]][0]) for k in PARTS if o.get(k)},

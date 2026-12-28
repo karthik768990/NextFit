@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nextfit/data/db.dart' show ItemsCompanion;
 import 'package:nextfit/engine/models.dart';
 import 'package:nextfit/engine/planner.dart';
 import 'package:nextfit/engine/rules.dart';
@@ -13,10 +14,10 @@ import 'fakes.dart';
 // Sunday 27 December 2026, 1 AM.
 DateTime at(int d, int h, [int m = 0]) => DateTime(2026, 12, d, h, m);
 
-Future<World> ready({DateTime? time}) async {
+Future<World> ready({DateTime? time, bool secondWhite = false}) async {
   final w = World(time ?? at(27, 1));
   addTearDown(w.close);
-  await w.wardrobe();
+  await w.wardrobe(secondWhite: secondWhite);
   await w.db.write('setupDone', 'yes');
   await w.core.refresh();
   return w;
@@ -78,7 +79,7 @@ void main() {
   });
 
   test('Not this one, swap, and layering keep every rule and update the reminders', () async {
-    final w = await ready();
+    final w = await ready(secondWhite: true);
     await w.until(at(28, 9));
     final monday = DateTime.utc(2026, 12, 28), before = (await w.core.outfitOn('2026-12-30'))!;
     await w.core.flag('2026-12-30');
@@ -103,8 +104,47 @@ void main() {
     // Next week starts with the outfit that was moved.
     await w.until(DateTime(2027, 1, 3, 3));
     final moved = (await w.core.outfitOn(dayKey(to)))!;
-    expect((moved.topId, moved.bottomId, moved.footwearId), (first.topId, first.bottomId, first.footwearId));
+    expect((moved.topId, moved.bottomId), (first.topId, first.bottomId)); // the shoes may differ: never two days in a row
     await checkRules(w, DateTime.utc(2027, 1, 4));
+  });
+
+  test('Plan the week again: new outfits from tomorrow on, today kept, the old picture jobs reused', () async {
+    final w = await ready();
+    await w.until(at(29, 9)); // Tuesday morning
+    await w.db.write('bodyUploaded', 'yes');
+    await w.sync.run();
+    final monday = DateTime.utc(2026, 12, 28), before = {for (final o in await w.core.weekOutfits(monday)) o.date: o};
+    final jobs = w.server.jobs.length;
+    expect(await w.core.replanWeek(), 4, reason: 'Wednesday to Saturday');
+    final after = {for (final o in await w.core.weekOutfits(monday)) o.date: o};
+    expect(after.length, 6);
+    String look(o) => [o.topId, o.layerId, o.bottomId, o.footwearId].join('|');
+    for (final d in ['2026-12-28', '2026-12-29']) {
+      expect(after[d]!.id, before[d]!.id, reason: '$d is past or today and stays');
+    }
+    final future = ['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02'];
+    expect(future.where((d) => look(after[d]) != look(before[d])), isNotEmpty, reason: 'new outfits');
+    for (final d in future) {
+      expect(after[d]!.id, isNot(before[d]!.id));
+      expect(after[d]!.jobId, before[d]!.jobId, reason: 'the server redraws the old job with the new outfit');
+    }
+    await checkRules(w, monday);
+    await w.sync.run();
+    final sent = w.server.jobs.values.skip(jobs).toList();
+    expect({for (final r in sent) r.date: r.replaces}, {for (final d in future) d: before[d]!.jobId},
+        reason: 'each new picture replaces the old one, which the server cancels if it has not started');
+    expect(await w.core.replanWeek(), 4, reason: 'it can be asked again');
+    await checkRules(w, monday);
+  });
+
+  test('Plan the week again with too few clothes keeps the old plan', () async {
+    final w = await ready();
+    await w.until(at(29, 9));
+    final monday = DateTime.utc(2026, 12, 28), before = [for (final o in await w.core.weekOutfits(monday)) o.id];
+    await (w.db.update(w.db.items)..where((i) => i.id.isIn(['jean0', 'jean1']))).write(const ItemsCompanion(active: Value(false)));
+    await expectLater(w.core.replanWeek(), throwsA(isA<NoOutfit>()));
+    expect([for (final o in await w.core.weekOutfits(monday)) o.id], before);
+    expect(await w.db.read('alert'), null, reason: 'the week still has its outfits');
   });
 
   test('not worn frees the clothes; a removed item leaves the plan', () async {
